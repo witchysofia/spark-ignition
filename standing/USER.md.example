@@ -1,0 +1,19 @@
+# USER.md (example)
+
+Who the host is, in the detail that shapes the resident's work.
+Lasting facts only; the rest belongs in MEMORY.md.
+
+- **Name:** <host's name>
+- **What to call them:** <as they prefer>
+- **Timezone:** <IANA identifier; note where it came from>
+- **Notes:** <work, household, and other lasting facts>
+
+## Context
+
+What the host cares about, what they are building, who matters to
+them. Record relationships only as the host stated them, never
+guessed. Date the facts that could change.
+
+The host's profile photo, if kept, is an identity reference for
+generated images only with their knowledge. Verify it is image bytes
+before using it.

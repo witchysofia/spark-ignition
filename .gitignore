@@ -1,0 +1,40 @@
+# Secrets and bytecode
+__pycache__/
+*.pyc
+.env*
+
+# The resident's own files. Templates ship as *.example; the filled-in
+# versions belong to the resident and are never committed.
+templates/charter.md
+templates/emotions.md
+templates/tryouts.md
+templates/tryouts-evidence.md
+
+# The resident's life. Tools live in tools/; everything the resident
+# accumulates lives in data/ and is never committed. Merges touch
+# tools/ only. The changelog is the one file a resident may choose
+# to track, by removing it from this list deliberately.
+data/*
+!data/.gitkeep
+!data/*/
+data/*/*
+!data/*/.gitkeep
+*.b64
+
+# Local state and media that must never become resident data in git
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.mp3
+*.ogg
+*.wav
+*.mp4
+*.zip

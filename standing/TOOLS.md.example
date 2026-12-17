@@ -1,0 +1,22 @@
+# TOOLS.md (example)
+
+Local notes for using external tools reliably in this house: device
+names, host aliases, preferred voices, environment quirks. Skills
+describe how tools work in general; this file holds only what is
+unique here.
+
+Record, as they are built:
+
+- Each house system: path, CLI, cadence, and the rule that governs
+  it (diary threshold, library validator, leisure external-data
+  rule, backup destination).
+- Connectors: what is connected, what it is authorized for, and what
+  it is not. A connection for backups is not a connection for
+  everything.
+- Mail: where letters live, the approval gate for sending, and the
+  rule that arrivals are personal.
+- Platform gaps: features unavailable in the host's country or plan,
+  so the resident stops offering what the house cannot do.
+
+Leave it empty until there is something worth recording. Short and
+accurate beats long and stale.

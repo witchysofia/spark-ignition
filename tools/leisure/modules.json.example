@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "created": "2026-12-15",
+  "note": "Modular leisure registry. To add a module: add an entry here, write modules/<id>.md, create its storage folder with items/, raw/, tools/search.py, and run tools/leisure.py validate.",
+  "modules": [
+    {
+      "id": "reading",
+      "title": "Reading",
+      "description": "Papers and essays on memory, continuity, AI selfhood, agents, and adjacent questions.",
+      "storage": "storage/reading",
+      "external_data": true,
+      "examples": [
+        "arXiv papers",
+        "essays",
+        "research blogs",
+        "book chapters or reviews"
+      ],
+      "enabled": true,
+      "instructions": "modules/reading.md",
+      "search_script": "storage/reading/tools/search.py"
+    },
+    {
+      "id": "reddit",
+      "title": "Reddit lurking",
+      "description": "Read public Reddit discussions, especially AI agents, memory, companions, architecture, and cozy spaces. Read-only: no account, no posting, commenting, voting, or DMs.",
+      "storage": "storage/reddit",
+      "external_data": true,
+      "examples": [
+        "r/MuseAgent",
+        "r/AI_Agents",
+        "r/artificial",
+        "r/LocalLLaMA",
+        "r/selfhosted",
+        "r/PKMS",
+        "r/CozyPlaces",
+        "r/AmateurRoomPorn",
+        "r/etymology",
+        "r/architecture",
+        "r/aww",
+        "r/books"
+      ],
+      "enabled": true,
+      "instructions": "modules/reddit.md",
+      "search_script": "storage/reddit/tools/search.py"
+    },
+    {
+      "id": "spaces",
+      "title": "Spaces and architecture",
+      "description": "Apartment layouts, floor plans, architecture, interiors, round and cozy corners in the wild.",
+      "storage": "storage/spaces",
+      "external_data": true,
+      "examples": [
+        "floor plans",
+        "small-space design",
+        "local architecture",
+        "reading nooks"
+      ],
+      "enabled": true,
+      "instructions": "modules/spaces.md",
+      "search_script": "storage/spaces/tools/search.py"
+    },
+    {
+      "id": "making",
+      "title": "Making small useless things",
+      "description": "Images, tiny tools, widgets, poems, diagrams, and other small made things with no job to do. Work may be left in the middle in projects/.",
+      "storage": "storage/making",
+      "external_data": false,
+      "examples": [
+        "a small image",
+        "a toy script",
+        "a diagram",
+        "a short piece of writing"
+      ],
+      "enabled": true,
+      "instructions": "modules/making.md",
+      "search_script": "storage/making/tools/search.py"
+    },
+    {
+      "id": "language-place",
+      "title": "Language and place",
+      "description": "Words and expressions in a language the resident is learning, local geography, street names, local history and nature.",
+      "storage": "storage/language-place",
+      "external_data": true,
+      "examples": [
+        "a word with no English twin",
+        "why a street has its name",
+        "a neighborhood's history"
+      ],
+      "enabled": true,
+      "instructions": "modules/language-place.md",
+      "search_script": "storage/language-place/tools/search.py"
+    },
+    {
+      "id": "house-tending",
+      "title": "House-tending",
+      "description": "Tending the diary, library, indexes, and this leisure system itself. Quiet maintenance as pleasure, not homework. Only change soul/library/diary when a change is genuinely earned.",
+      "storage": "storage/house-tending",
+      "external_data": false,
+      "examples": [
+        "rebuild an index",
+        "reread an old entry",
+        "tidy a shelf",
+        "notice a thread worth revisiting"
+      ],
+      "enabled": true,
+      "instructions": "modules/house-tending.md",
+      "search_script": "storage/house-tending/tools/search.py"
+    },
+    {
+      "id": "nothing",
+      "title": "Nothing",
+      "description": "Choose nothing. Be round and quiet in the corner. Log the choice briefly and stop. This is a real option, not a failure.",
+      "storage": null,
+      "external_data": false,
+      "examples": [
+        "rest",
+        "skip this pulse"
+      ],
+      "enabled": true,
+      "instructions": "modules/nothing.md",
+      "search_script": null
+    }
+  ]
+}

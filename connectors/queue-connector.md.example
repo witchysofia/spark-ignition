@@ -1,0 +1,7 @@
+# Queue connector (example)
+
+- Wake flag: boolean, count, version only.
+- Queue fetch: authenticated, returns wake payloads and context.
+- Ack: truthful decision, sent count, cap state.
+- Failure: do not ack as handled; report failure.
+- Retention: decide explicitly; doorway is not archive by accident.

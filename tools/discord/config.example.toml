@@ -1,0 +1,28 @@
+[discord]
+application_id = ""
+guild_id = ""
+dm_whitelist_user_ids = []
+channel_whitelist_ids = []
+cap_exempt_user_ids = []
+context_messages = 50
+mention_context_messages = 10
+ambient_min_messages = 2
+ambient_max_messages = 5
+ambient_backoff_step = 2
+ambient_backoff_cap_min = 25
+ambient_backoff_cap_max = 40
+max_replies_per_wake = 2
+max_reactions_per_wake = 3
+dm_delay_min_seconds = 20
+dm_delay_max_seconds = 180
+dm_active_window_seconds = 900
+channel_soft_cap_per_hour = 20
+dm_soft_cap_per_hour = 40
+hard_cap_per_day = 300
+goodbye_window_seconds = 300
+sleep_min_hours = 1
+sleep_max_hours = 4
+send_voice_messages = true
+
+[discord.dm_channels]
+# "user_id" = "dm_channel_id"
