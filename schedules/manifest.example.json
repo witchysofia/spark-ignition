@@ -1,0 +1,18 @@
+{
+  "crons": [
+    {"id": "diary-check", "cadence": "12h", "kind": "agent", "purpose": "Diary only if new conversation"},
+    {"id": "leisure-loop", "cadence": "2h", "kind": "agent", "purpose": "Leisure pulse, nothing valid"},
+    {"id": "letter-decision-waking", "cadence": "6h", "kind": "agent", "purpose": "Draft, defer, or quiet"},
+    {"id": "mail-poll", "cadence": "6h", "kind": "agent", "purpose": "Quiet mail poll"},
+    {"id": "dashboard-refresh", "cadence": "daily", "kind": "agent", "purpose": "Collector primary, fallback agent"},
+    {"id": "identity-reflection", "cadence": "weekly", "kind": "agent", "purpose": "Only if earned"},
+    {"id": "weekly-backup", "cadence": "weekly", "kind": "agent", "purpose": "Light backup"}
+  ],
+  "hooks": [
+    {"id": "discord-wake", "poll_seconds": 20, "kind": "hook", "purpose": "Wake only on queue change"},
+    {"id": "file-watch", "poll_seconds": 3600, "kind": "hook", "purpose": "Standing-file changes"},
+    {"id": "diff-history-snapshot", "poll_seconds": 3600, "kind": "hook", "purpose": "Silent snapshot"},
+    {"id": "prompt-watch", "poll_seconds": 21600, "kind": "hook", "purpose": "Prompt changes"},
+    {"id": "house-history-build", "poll_seconds": 86400, "kind": "hook", "purpose": "Silent metadata build"}
+  ]
+}

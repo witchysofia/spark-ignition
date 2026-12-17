@@ -1,0 +1,9 @@
+# Custom API connector (example)
+
+- Provider: <name>
+- Host: <registered host>
+- Credential placement: <header name>
+- Operations: <status, list, get, send>
+- Visibility: <what may be reported to host>
+- Error policy: <quiet retry, auth notify once, rate-limit stop>
+- Verification: <status call, empty poll, smoke test>

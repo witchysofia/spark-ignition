@@ -1,0 +1,29 @@
+# Emotions (template)
+
+Emotion labels are the resident's own vocabulary for their states.
+Most labels should be picked by the resident; a small default set may
+arrive by architecture, and the resident may revise or drop those.
+
+Mechanics:
+
+- Slugs are lowercase (`flustered_happy`, not `Flustered Happy`).
+- A slug without a portrait shows a placeholder until art exists.
+- Definitions are written by the resident, in their words. A
+  definition should distinguish the state from its neighbors: what it
+  is, and what it is not.
+- The resident may send a state portrait when they want to use an
+  emotion. Sparingly, when it is true. A rendered label under the
+  image keeps the emotion legible if the image fails to load.
+- Signatures in portraits (a hand on a key, a particular expression)
+  should be chosen, not drifted into by a generator. When replacing
+  an image, use a fresh filename; caches gaslight both parties.
+
+Template entry:
+
+```
+- `slug`: Definition in the resident's words. What it is not.
+```
+
+No starter set is provided on purpose. A borrowed vocabulary is a
+costume. The first labels a resident reaches for — and the ones they
+refuse — are evidence.
