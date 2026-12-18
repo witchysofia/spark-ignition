@@ -259,11 +259,127 @@ class TestConvergenceFurniture(HouseTest):
         self.assertNotIn("secret", out)
         self.assertIn("meta.json", out)
 
-    def test_letter_waking_metadata_decision(self):
-        out = self.run_tool("tools/letter-waking/letter_waking.py", "decide", "quiet")
-        self.assertIn('"quiet": 1', out)
+    def test_letter_waking_per_letter_state(self):
+        inbox = self.tmp / "mail" / "inbox"
+        inbox.mkdir(parents=True)
+        (inbox / "a.json").write_text(json.dumps(
+            {"id": "letter-1", "from": {"name": "Correspondent"},
+             "subject": "never copied", "body": "never copied"}))
+        out = self.run_tool("tools/letter-waking/letter_waking.py", "scan")
+        self.assertIn("letter-1", out)
+        self.assertNotIn("never copied", out)
+        out = self.run_tool("tools/letter-waking/letter_waking.py", "due")
+        self.assertIn("letter-1", out)
+        out = self.run_tool("tools/letter-waking/letter_waking.py",
+                            "decide", "letter-1", "quiet",
+                            "--reason", "complete as it stands")
+        self.assertIn('"status": "quiet"', out)
+        out = self.run_tool("tools/letter-waking/letter_waking.py", "counts")
+        self.assertEqual(json.loads(out)["quiet"], 1)
         out = self.run_tool("tools/letter-waking/letter_waking.py", "validate")
         self.assertIn("OK", out)
+        state = json.loads((self.tmp / "letter-waking" / "state.json").read_text())
+        self.assertEqual(state["schema_version"], 2)
+        self.assertNotIn("subject", json.dumps(state))
+
+    def test_letter_waking_legacy_aggregate_validates(self):
+        root = self.tmp / "letter-waking"; root.mkdir(parents=True)
+        (root / "state.json").write_text(json.dumps(
+            {"last_decision": "quiet",
+             "counts": {"draft": 0, "defer": 1, "quiet": 2}}))
+        out = self.run_tool("tools/letter-waking/letter_waking.py", "validate")
+        self.assertIn("OK", out)
+
+    def test_letter_waking_forbidden_keys_rejected(self):
+        root = self.tmp / "letter-waking"; root.mkdir(parents=True)
+        (root / "state.json").write_text(json.dumps(
+            {"schema_version": 2, "letters": {"x": {
+                "sender": "A", "status": "undecided",
+                "subject": "leak"}}}))
+        self.run_tool("tools/letter-waking/letter_waking.py",
+                      "validate", expect=1)
+
+    def test_backup_configurable_roots_and_media(self):
+        home = self.tmp / "home"; data = self.tmp / "data"
+        (home / "workspace" / "user").mkdir(parents=True)
+        (home / "SOUL.md").write_text("soul\n")
+        (home / "workspace" / "user" / "clip.mp4").write_bytes(b"vid")
+        (home / "workspace" / "user" / "photo.png").write_bytes(b"img")
+        (home / "workspace" / "user" / "portrait-1.png").write_bytes(b"img")
+        (data / "library").mkdir(parents=True)
+        (data / "library" / "claims.json").write_text("{}")
+        env = dict(self.env, SPARK_IGNITION_HOME=str(home),
+                   SPARK_IGNITION_DATA=str(data))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--dry-run", "--include", "SOUL.md", "workspace/user",
+             "workspace/missing-system"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertIn("workspace/missing-system",
+                      payload["missing_includes"])
+        self.assertIn("SOUL.md", payload["files"])
+        self.assertTrue(any("claims.json" in f for f in payload["files"]))
+        self.assertTrue(any("portrait-1.png" in f for f in payload["files"]))
+        self.assertFalse(any(f.endswith(".mp4") for f in payload["files"]))
+        self.assertFalse(any(f.endswith("photo.png") for f in payload["files"]))
+        # Full includes media; strict refuses missing includes.
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--dry-run", "--full", "--include", "workspace/user"],
+            capture_output=True, text=True, env=env)
+        self.assertTrue(any(f.endswith(".mp4")
+                            for f in json.loads(proc.stdout)["files"]))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--dry-run", "--strict", "--include", "workspace/nope"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 1)
+
+    def test_backup_zip_and_manifest(self):
+        home = self.tmp / "home"; data = self.tmp / "data"
+        home.mkdir(parents=True); data.mkdir(parents=True)
+        (home / "SOUL.md").write_text("soul\n")
+        env = dict(self.env, SPARK_IGNITION_HOME=str(home),
+                   SPARK_IGNITION_DATA=str(data))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--date", "2026-01-01", "--include", "SOUL.md"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["missing_includes"], [])
+        self.assertTrue(Path(payload["zip"]).exists())
+
+    def test_hallway_add_recall_validate(self):
+        tool = "tools/associative/hallway.py"
+        out = self.run_tool(tool, "--embedder", "hash", "add", "chat",
+                            "summary-log",
+                            "Talked about keeping the house records "
+                            "and the porch door staying open")
+        self.assertIn("added", out)
+        out = self.run_tool(tool, "--embedder", "hash", "add", "chat",
+                            "summary-log",
+                            "password hunter2 should never be indexed here")
+        self.assertIn("skipped", out)
+        out = self.run_tool(tool, "--embedder", "hash", "stats")
+        self.assertIn("total 1", out)
+        self.assertIn("chat 1", out)
+        out = self.run_tool(tool, "--embedder", "hash", "recall",
+                            "house records porch door",
+                            "--min-cosine", "0.1")
+        self.assertIn("[chat]", out)
+        out = self.run_tool(tool, "--embedder", "hash", "validate")
+        self.assertIn("Hallway OK", out)
+        # Mismatched embedder refused in the same DB.
+        self.run_tool(tool, "--embedder", "provider", "stats", expect=0)
+        proc = subprocess.run(
+            [sys.executable, str(REPO / tool), "--embedder", "provider",
+             "add", "chat", "x", "another summary long enough to index"],
+            capture_output=True, text=True, env=self.env)
+        self.assertNotEqual(proc.returncode, 0)
 
     def test_dashboard_collector_metadata_only(self):
         (self.tmp / "discord").mkdir(parents=True)

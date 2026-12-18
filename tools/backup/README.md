@@ -20,3 +20,10 @@ only to the host's own storage, never share. Weekly, on a quiet
 evening, is a reasonable cadence. Verify name, size, and destination
 after upload; if storage is disconnected, keep the local zip, tell
 the host once, no retry loop.
+
+Roots and include lists are configurable: --home, --data-root,
+--out, --config (see backup-config.example.json), --include.
+Light backups exclude media bulk; --full is manual only and
+includes it. --dry-run reports exactly what would enter the zip;
+missing include paths are reported by name, and --strict fails
+instead of producing a partial seed.
