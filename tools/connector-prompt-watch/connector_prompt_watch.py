@@ -233,7 +233,10 @@ def collect(store_content: bool = True) -> tuple[dict, dict[str, bytes]]:
 def latest_manifest_path() -> Path | None:
     if not SNAPSHOTS.exists():
         return None
-    snaps = sorted(SNAPSHOTS.glob("manifest-*.json"))
+    snaps = sorted(
+        SNAPSHOTS.glob("manifest-*.json"),
+        key=lambda path: (path.stat().st_mtime, path.name),
+    )
     return snaps[-1] if snaps else None
 
 
@@ -417,9 +420,12 @@ def validate() -> int:
     manifest = load_manifest(snap)
     missing_blobs: list[str] = []
     corrupt_blobs: list[str] = []
-    tracked = quarantined = 0
+    tracked = quarantined = legacy_hash_only = 0
     seen: set[str] = set()
     for key, entry in manifest.get("files", {}).items():
+        if "content_tracked" not in entry:
+            legacy_hash_only += 1
+            continue
         if not entry.get("content_tracked", False):
             quarantined += 1
             continue
@@ -440,6 +446,7 @@ def validate() -> int:
         "tracked_files": tracked,
         "unique_blobs": len(seen),
         "quarantined_files": quarantined,
+        "legacy_hash_only_files": legacy_hash_only,
         "missing_blobs": missing_blobs,
         "corrupt_blobs": corrupt_blobs,
     }

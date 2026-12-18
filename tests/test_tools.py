@@ -279,6 +279,23 @@ class TestConnectorPromptWatch(HouseTest):
             "validate")
         self.assertEqual(json.loads(out)["result"], "ok")
 
+
+    def test_latest_manifest_uses_mtime_not_lexicographic_name(self):
+        self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        snapshots = self.tmp / "connector-prompt-watch" / "snapshots"
+        legacy = snapshots / "manifest-2026-12-18.json"
+        legacy.write_text(json.dumps({"files": {}}))
+        old = 1_700_000_000
+        os.utime(legacy, (old, old))
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        payload = json.loads(out)
+        self.assertNotEqual(payload["baseline"], legacy.name)
+        self.assertEqual(payload["tracked_files"], 1)
+
     def test_secret_body_quarantined(self):
         (self.source / "secret.md").write_text(
             "api_key = 'abcdefghijklmnopqrstuvwxyz012345'\n")
