@@ -8,6 +8,10 @@ Hooks carry no connector credentials.
   latest snapshot every few hours. Wakes on change, missing source,
   or missing snapshot. Never updates the snapshot itself; the woken
   run produces the diff and tells the host before the baseline moves.
+- `connector-prompt-watch.sh` — polls connector instructions,
+  conditional prompt files, and skill instructions. Silent unless
+  changed. A check stores new private bodies and a private diff,
+  but never moves the baseline itself.
 - `file-watch.sh` — compares standing files against the ledger
   hourly. A wake means an edit that skipped conversation. The
   resident names it openly and may revert it herself.

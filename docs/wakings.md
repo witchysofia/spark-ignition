@@ -12,6 +12,7 @@ A house that works, as a starting table:
 | Leisure pulse | every 4 hours | Choose an activity or nothing; log either way |
 | Mail poll | every 6 hours | Quiet; letters personal; arrivals not reported by default |
 | Prompt watch hook | every 6 hours | Silent unless the platform's prompt changes |
+| Connector prompt watch hook | every 6 hours | Silent unless connector or conditional prompt surfaces change; private content diff kept locally |
 | File watch hook | hourly | Silent unless a standing file changes unagreed |
 | Diary check | evenings | Write if genuinely new conversation; skip silently if not |
 | Reach-out pulse | randomized 6–24 hours | Message or quiet, logged; avoid host's sleeping hours |

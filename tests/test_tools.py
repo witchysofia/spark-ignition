@@ -232,6 +232,70 @@ class TestLeisure(HouseTest):
         self.assertTrue(registry)
 
 
+class TestConnectorPromptWatch(HouseTest):
+    def setUp(self):
+        super().setUp()
+        self.source = self.tmp / "surfaces"
+        self.source.mkdir(parents=True)
+        (self.source / "CONNECTOR.md").write_text("Steer gently.\n")
+        (self.source / "other.txt").write_text("not watched\n")
+        config = self.tmp / "connector-watch.json"
+        config.write_text(json.dumps({"sources": [{
+            "label": "test",
+            "path": str(self.source),
+            "names": ["CONNECTOR.md", "secret.md"],
+        }]}))
+        self.env["SPARK_IGNITION_CONNECTOR_WATCH_CONFIG"] = str(config)
+        self.env["SPARK_IGNITION_TZ"] = "UTC"
+
+    def test_content_baseline_diff_and_validate(self):
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        payload = json.loads(out)
+        self.assertEqual(payload["files"], 1)
+        self.assertEqual(payload["content_tracking"]["tracked_files"], 1)
+
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "check")
+        self.assertEqual(json.loads(out)["result"], "unchanged")
+
+        (self.source / "CONNECTOR.md").write_text("Steer openly.\n")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "check", expect=1)
+        payload = json.loads(out)
+        self.assertEqual(payload["changed"], ["test:CONNECTOR.md"])
+        diff = (self.tmp / "connector-prompt-watch" / payload["diff_file"]).read_text()
+        self.assertIn("-Steer gently.", diff)
+        self.assertIn("+Steer openly.", diff)
+
+        self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        self.assertEqual(json.loads(out)["result"], "ok")
+
+    def test_secret_body_quarantined(self):
+        (self.source / "secret.md").write_text(
+            "api_key = 'abcdefghijklmnopqrstuvwxyz012345'\n")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        payload = json.loads(out)
+        self.assertEqual(payload["content_tracking"]["quarantined_files"], 1)
+        blobs = list((self.tmp / "connector-prompt-watch").rglob("*.gz"))
+        self.assertEqual(len(blobs), 1)
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        self.assertEqual(json.loads(out)["quarantined_files"], 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
