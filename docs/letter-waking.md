@@ -15,4 +15,6 @@ Machinery wakes the resident; it does not correspond in her name.
 - Tell host a whitelisted letter was sent without reporting
   contents by default.
 
-See `tools/letter-waking/letter_waking.py` for metadata state shape.
+State is per-letter (schema v2), metadata only; counts are derived.
+See `tools/letter-waking/letter_waking.py` and
+`docs/sync-version-contract.md`.

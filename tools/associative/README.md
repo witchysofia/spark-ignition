@@ -29,3 +29,12 @@ the host: does deliberate recall earn a permanent habit, and when
 should it fire? Re-index after library or house changes.
 
 `associative.py`: index, recall, stats, traces.
+
+`hallway.py`: exchange summaries across doors in a separate
+database (`data/hallway_vectors.sqlite`), provenance by door,
+decay with a retention floor, shadow traces, deliberate recall.
+Raw transcripts, diary prose, letter bodies, and confidences are
+never indexed. Embedder is recorded in the DB meta table and
+mismatched vectors are refused; `--embedder hash` is a local
+offline option, `--embedder provider` uses the embedding provider.
+Commands: index, add, recall, stats, validate.

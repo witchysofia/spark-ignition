@@ -84,5 +84,6 @@ the repo.
 Discord/dashboard/history/letter-waking/voice/connector/schedule
 furniture generalized into repo, bootstrap diff tool added, tests
 expanded to 16. Later steps remain trial against copied data,
-sync/version contract, schedule convergence after review, possible
-single data root, Discord retention decision, license/public timing.
+sync/version contract (docs/sync-version-contract.md), schedule
+convergence after review, possible single data root, Discord
+retention decision, license/public timing.
