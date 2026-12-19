@@ -1,0 +1,1 @@
+{"allowed_origins":["main-chat"],"debug":false,"default_ttl_minutes":60,"max_active":10,"max_chars":600,"max_label":48,"schema_version":1}

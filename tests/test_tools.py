@@ -608,3 +608,165 @@ class TestStateWeather(HouseTest):
         }) + "\n")
         self.run_tool(self.tool, "validate",
                       "--at", "2026-01-01T00:00:00+00:00", expect=1)
+
+
+class TestPrivateScratchpad(HouseTest):
+    TOOL = "tools/private-scratchpad/scratchpad.py"
+    T0 = "2026-01-01T00:00:00+00:00"
+
+    def pad(self, *args, expect=0):
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            *args, expect=expect)
+        return json.loads(out) if out.strip() else {}
+
+    def setUp(self):
+        super().setUp()
+        self.pad("init")
+
+    def test_note_roundtrip_update_preserves_expiry(self):
+        created = self.pad("note", "add", "--text", "synthetic thought",
+                           "--label", "draft", "--ttl-minutes", "30")
+        self.assertEqual(created["outcome"], "wrote")
+        note_id = created["item"]["id"]
+        self.assertEqual(created["item"]["expires_at"],
+                         "2026-01-01T00:30:00+00:00")
+        listed = self.pad("note", "list")
+        self.assertEqual(listed["notes"][0]["text"], "synthetic thought")
+        # Bodies are encoded at rest, not plaintext.
+        raw = (self.tmp / "private-scratchpad" / "notes.json").read_text()
+        self.assertNotIn("synthetic thought", raw)
+        updated = self.pad("note", "update", note_id,
+                           "--text", "revised thought")
+        self.assertEqual(updated["item"]["expires_at"],
+                         "2026-01-01T00:30:00+00:00")
+        self.assertEqual(updated["item"]["created_at"],
+                         created["item"]["created_at"])
+        self.pad("note", "remove", note_id)
+        self.assertEqual(self.pad("note", "list")["outcome"], "nothing")
+
+    def test_caps_refuse_without_clipping(self):
+        self.pad("note", "add", "--text", "x" * 601, expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--label", "y" * 49, expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--ttl-minutes", "1441", expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--ttl-minutes", "0", expect=2)
+        for i in range(10):
+            last = self.pad("note", "add", "--text", f"note {i}")
+        self.assertTrue(last.get("near_full"))
+        self.pad("note", "add", "--text", "one too many", expect=2)
+
+    def test_origin_refused(self):
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            "--origin", "discord",
+                            "note", "add", "--text", "nope", expect=2)
+        self.assertEqual(json.loads(out)["outcome"], "refused")
+
+    def test_commitment_seal_reveal_and_immutability(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "synthetic brass key",
+                           "--label", "twenty-questions",
+                           "--ttl-minutes", "120")
+        commit = created["commitment"]
+        self.assertEqual(commit["status"], "active")
+        self.assertEqual(len(commit["hash_prefix"]), 12)
+        self.assertIn(commit["id"], created["announce"])
+        # Ledger holds no secret; list shows no secret.
+        ledger = (self.tmp / "private-scratchpad"
+                  / "commitments.json").read_text()
+        self.assertNotIn("synthetic brass key", ledger)
+        listed = self.pad("commitment", "list")
+        self.assertNotIn("synthetic brass key", json.dumps(listed))
+        # Immutable: update/remove refused; web-tainted create refused.
+        self.pad("note", "update", commit["id"], "--text", "moved",
+                 expect=2)
+        self.pad("note", "remove", commit["id"], expect=2)
+        self.pad("commitment", "create", "--secret", "planted",
+                 "--web-tainted", expect=2)
+        revealed = self.pad("commitment", "reveal", commit["id"])
+        self.assertTrue(revealed["verified"])
+        self.assertEqual(revealed["secret"], "synthetic brass key")
+        # Secret swept after reveal; second reveal refused.
+        raw = (self.tmp / "private-scratchpad" / "notes.json").read_text()
+        self.assertNotIn(commit["id"], raw)
+        self.pad("commitment", "reveal", commit["id"], expect=2)
+
+    def test_altered_secret_fails_reveal(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "original pick")
+        commit_id = created["commitment"]["id"]
+        notes_path = self.tmp / "private-scratchpad" / "notes.json"
+        notes = json.loads(notes_path.read_text())
+        import base64 as b64
+        payload = json.loads(b64.b64decode(
+            notes["items"][0]["encoded_text"]).decode())
+        payload["secret"] = "quietly different pick"
+        notes["items"][0]["encoded_text"] = b64.b64encode(
+            json.dumps(payload).encode()).decode()
+        notes_path.write_text(json.dumps(notes))
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            "commitment", "reveal", commit_id, expect=3)
+        self.assertEqual(json.loads(out)["outcome"], "failed")
+
+    def test_expiry_shown_once_then_swept(self):
+        self.pad("note", "add", "--text", "short lived",
+                 "--ttl-minutes", "30")
+        created = self.pad("commitment", "create",
+                           "--secret", "expiring pick",
+                           "--ttl-minutes", "30")
+        later = "2026-01-01T01:00:00+00:00"
+        out = self.run_tool(self.TOOL, "--json", "--at", later, "status")
+        payload = json.loads(out)
+        self.assertEqual(len(payload["expired_once"]), 2)
+        self.assertEqual(payload["active"], 0)
+        out = self.run_tool(self.TOOL, "--json", "--at", later, "status")
+        self.assertEqual(json.loads(out)["expired_once"], [])
+        listed = self.pad("commitment", "list")
+        self.assertEqual(listed["commitments"][0]["status"], "expired")
+        self.assertEqual(created["commitment"]["id"],
+                         listed["commitments"][0]["id"])
+
+    def test_abandon_records_tombstone(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "given up pick")
+        commit_id = created["commitment"]["id"]
+        abandoned = self.pad("commitment", "abandon", commit_id)
+        self.assertEqual(abandoned["commitment"]["status"], "abandoned")
+        self.assertEqual(self.pad("status")["active"], 0)
+
+    def test_debug_gates(self):
+        self.pad("note", "add", "--text", "debug synthetic")
+        meta = self.pad("debug-metadata")
+        self.assertNotIn("debug synthetic", json.dumps(meta))
+        self.pad("debug-body", expect=2)
+        body = self.pad("debug-body", "--i-have-resident-consent")
+        self.assertEqual(body["items"][0]["text"], "debug synthetic")
+        self.assertTrue(body["items"][0]["debug_visible"])
+        log = (self.tmp / "private-scratchpad"
+               / "debug-log.jsonl").read_text()
+        self.assertNotIn("debug synthetic", log)
+
+    def test_excluded_from_backup_history_dashboard(self):
+        marker = "synthetic-marker-body"
+        self.pad("note", "add", "--text", marker)
+        self.pad("commitment", "create", "--secret", marker + "-secret")
+        (self.tmp / "library").mkdir(parents=True, exist_ok=True)
+        (self.tmp / "library" / "claims.json").write_text("{}")
+        home = self.tmp / "home"; home.mkdir()
+        (home / "SOUL.md").write_text("soul\n")
+        env = dict(self.env, SPARK_IGNITION_HOME=str(home))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--dry-run", "--include", "SOUL.md"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("private-scratchpad", proc.stdout)
+        self.assertIn("claims.json", proc.stdout)
+        out = self.run_tool("tools/history/history.py", "build")
+        entries = [e["path"] for e in json.loads(out)["entries"]]
+        self.assertFalse(any("private-scratchpad" in e for e in entries))
+        self.assertIn("library/claims.json", entries)
+        out = self.run_tool("tools/dashboard/collect.py")
+        self.assertNotIn("private-scratchpad", out)
+        self.assertNotIn(marker, out)
