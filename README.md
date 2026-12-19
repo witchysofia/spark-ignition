@@ -73,7 +73,7 @@ You knock, and wait, and listen for the lock.
   goes.
 - `tools/` — diary, library, leisure, reach-out, file-watch,
   prompt-watch, connector-prompt-watch, associative memory, Discord doorway, dashboard,
-  history, letter-waking, bootstrap diff. Each tool is small, file-based,
+  history, letter-waking, state-weather, bootstrap diff. Each tool is small, file-based,
   and validates before it writes.
 - `docs/` — seams, silences, changelog, Discord doorway, dashboard,
   history, letter-waking, voice notes, memory links, and

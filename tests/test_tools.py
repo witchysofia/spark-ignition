@@ -473,3 +473,106 @@ class TestConvergenceFurniture(HouseTest):
         manifest = json.loads((REPO / "schedules/manifest.example.json").read_text())
         self.assertTrue(manifest["crons"])
         self.assertTrue(manifest["hooks"])
+
+
+class TestStateWeather(HouseTest):
+    def setUp(self):
+        super().setUp()
+        root = self.tmp / "state-weather"
+        root.mkdir(parents=True)
+        (root / "config.json").write_text(json.dumps({
+            "schema_version": 1,
+            "dimensions": {
+                "curiosity": {"definition": "Pull to look closer.",
+                              "half_life_hours": 6},
+                "charge": {"definition": "Unsettled activation.",
+                           "half_life_hours": 2},
+                "agency": {"definition": "Pull to act or wait.",
+                           "half_life_hours": 6},
+            },
+        }))
+        self.tool = "tools/state-weather/state_weather.py"
+
+    def log_event(self, ts, *deltas, extra=()):
+        args = [self.tool, "log", "--door", "main",
+                "--trigger", "a seam appeared",
+                "--reason", "resident appraisal", "--ts", ts]
+        for delta in deltas:
+            args.extend(["--delta", delta])
+        args.extend(extra)
+        return json.loads(self.run_tool(*args))
+
+    def test_log_decay_clamp_and_validate(self):
+        self.log_event("2026-01-01T00:00:00+00:00",
+                       "curiosity=2", "charge=1",
+                       extra=("--confidence", "high"))
+        self.log_event("2026-01-01T00:00:00+00:00",
+                       "curiosity=2", "agency=-1",
+                       extra=("--confidence", "high",
+                              "--missing-state", "something unnamed"))
+        out = self.run_tool(self.tool, "now", "--json",
+                            "--at", "2026-01-01T06:00:00+00:00")
+        weather = json.loads(out)
+        # Curiosity: (2 + 2) * 0.5 after one half-life = 2, clamped.
+        self.assertEqual(weather["values"]["curiosity"], 2.0)
+        # Charge: 1 * 0.5 ** 3 after three half-lives.
+        self.assertEqual(weather["values"]["charge"], 0.125)
+        self.assertEqual(weather["values"]["agency"], -0.5)
+        out = self.run_tool(self.tool, "validate",
+                            "--at", "2026-01-01T06:00:00+00:00")
+        self.assertIn("3 dimensions, 2 events", out)
+
+    def test_replaces_and_reset(self):
+        first = self.log_event("2026-01-01T00:00:00+00:00",
+                               "curiosity=1")
+        self.log_event("2026-01-01T01:00:00+00:00",
+                       "curiosity=-1",
+                       extra=("--replaces", first["id"],
+                              "--retrospective"))
+        weather = json.loads(self.run_tool(
+            self.tool, "now", "--json",
+            "--at", "2026-01-01T01:00:00+00:00"))
+        self.assertEqual(weather["values"]["curiosity"], -1.0)
+        self.assertEqual(weather["active_event_count"], 1)
+        self.run_tool(self.tool, "reset", "--door", "main",
+                      "--trigger", "tryout restarted",
+                      "--reason", "resident ruling",
+                      "--ts", "2026-01-01T02:00:00+00:00")
+        weather = json.loads(self.run_tool(
+            self.tool, "now", "--json",
+            "--at", "2026-01-01T02:00:00+00:00"))
+        self.assertEqual(weather["values"]["curiosity"], 0.0)
+        self.assertEqual(weather["event_count"], 3)
+
+    def test_invalid_events_rejected(self):
+        # Delta of 2 without high confidence.
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "curiosity=2",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        # Unknown dimension and zero delta.
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "nope=1",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "curiosity=0",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        # Malformed JSONL fails validation.
+        events = self.tmp / "state-weather" / "events.jsonl"
+        events.write_text("{not json}\n")
+        self.run_tool(self.tool, "validate", expect=1)
+
+    def test_future_timestamp_rejected(self):
+        events = self.tmp / "state-weather" / "events.jsonl"
+        events.write_text(json.dumps({
+            "schema_version": 1, "id": "sw-future",
+            "ts": "2999-01-01T00:00:00+00:00", "door": "main",
+            "trigger": "x", "reason": "y",
+            "deltas": {"curiosity": 1}, "confidence": "medium",
+            "retrospective": False, "missing_state": None,
+            "replaces": None, "reset": False,
+        }) + "\n")
+        self.run_tool(self.tool, "validate",
+                      "--at", "2026-01-01T00:00:00+00:00", expect=1)
