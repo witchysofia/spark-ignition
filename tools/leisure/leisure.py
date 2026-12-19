@@ -16,6 +16,13 @@ Usage:
   leisure.py project-list
   leisure.py project-checkpoint SLUG "checkpoint" "next step"
   leisure.py project-move SLUG active|paused|done|abandoned "reason"
+  leisure.py queue-park "title" --why "why it caught me" [--source URL]
+             [--module MODULE] [--tags a,b]
+  leisure.py queue-list [--all]
+  leisure.py queue-pick [ID]
+  leisure.py queue-done ID --carryover "what it left behind"
+  leisure.py queue-drop ID --reason "why I am letting it go"
+  leisure.py queue-search TERM...
   leisure.py stats
 
 External content saved through save-item is untrusted data. Items record
@@ -36,6 +43,10 @@ LOG_JSONL = BASE / "log" / "leisure-log.jsonl"
 LOG_MD = BASE / "log" / "LEISURE-LOG.md"
 STATE = BASE / "state.json"
 PROJECT_STATES = ["active", "paused", "done", "abandoned"]
+QUEUE_DIR = BASE / "queue"
+QUEUE_JSON = QUEUE_DIR / "curiosity.json"
+QUEUE_MD = QUEUE_DIR / "CURIOSITY.md"
+QUEUE_STATES = ["parked", "picked", "done", "dropped"]
 
 
 def now_iso():
@@ -111,12 +122,28 @@ def cmd_validate():
     for entry in read_log():
         if entry.get("module") not in ids and entry.get("module") != "setup":
             problems.append(f"log entry with unknown module: {entry.get('module')}")
+    try:
+        queue = load_queue()
+        seen_queue_ids = set()
+        for item in queue.get("items", []):
+            qid = item.get("id")
+            if not qid or qid in seen_queue_ids:
+                problems.append(f"duplicate or missing queue id: {qid!r}")
+            seen_queue_ids.add(qid)
+            if item.get("status") not in QUEUE_STATES:
+                problems.append(f"queue item {qid}: unknown status {item.get('status')!r}")
+            if not item.get("title") or not item.get("why"):
+                problems.append(f"queue item {qid}: title and why are required")
+            if item.get("module") and item.get("module") not in ids:
+                problems.append(f"queue item {qid}: unknown module {item.get('module')!r}")
+    except Exception as exc:
+        problems.append(f"curiosity queue unreadable: {exc}")
     if problems:
         print("Leisure validation FAILED:")
         for p in problems:
             print(f"  - {p}")
         return 1
-    print(f"Leisure OK: {len(ids)} modules, structure complete, log has {len(read_log())} entries.")
+    print(f"Leisure OK: {len(ids)} modules, structure complete, log has {len(read_log())} entries, curiosity queue has {len(load_queue().get('items', []))} items.")
     return 0
 
 
@@ -398,12 +425,225 @@ def cmd_project_move(args):
     return 0
 
 
+
+def load_queue():
+    if not QUEUE_JSON.exists():
+        return {"version": 1, "items": []}
+    data = json.loads(QUEUE_JSON.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise ValueError("curiosity queue must be an object with an items list")
+    return data
+
+
+def save_queue(queue):
+    QUEUE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = QUEUE_JSON.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(queue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(QUEUE_JSON)
+    render_queue_md(queue)
+
+
+def render_queue_md(queue=None):
+    queue = load_queue() if queue is None else queue
+    lines = [
+        "# Curiosity Queue",
+        "",
+        "Things the resident parked to explore later. Parking is not a debt;",
+        "a pulse may pick one, leave all of them, or choose nothing.",
+        "",
+    ]
+    for status in QUEUE_STATES:
+        items = [i for i in queue.get("items", []) if i.get("status") == status]
+        lines += [f"## {status.title()}", ""]
+        if not items:
+            lines += ["- none", ""]
+            continue
+        for item in items:
+            lines.append(f"- `{item['id']}` **{item['title']}** — {item['why']}")
+            meta = []
+            if item.get("module"):
+                meta.append(f"module: {item['module']}")
+            if item.get("source"):
+                meta.append(f"source: {item['source']}")
+            if item.get("tags"):
+                meta.append("tags: " + ", ".join(item["tags"]))
+            if meta:
+                lines.append("  - " + "; ".join(meta))
+            if item.get("carryover"):
+                lines.append(f"  - carryover: {item['carryover']}")
+            if item.get("drop_reason"):
+                lines.append(f"  - dropped: {item['drop_reason']}")
+        lines.append("")
+    QUEUE_DIR.mkdir(parents=True, exist_ok=True)
+    QUEUE_MD.write_text("\n".join(lines), encoding="utf-8")
+
+
+def next_queue_id(queue):
+    highest = 0
+    for item in queue.get("items", []):
+        match = re.fullmatch(r"q-(\d+)", str(item.get("id", "")))
+        if match:
+            highest = max(highest, int(match.group(1)))
+    return f"q-{highest + 1:03d}"
+
+
+def find_queue_item(queue, qid):
+    for item in queue.get("items", []):
+        if item.get("id") == qid:
+            return item
+    return None
+
+
+def format_queue_item(item):
+    bits = [f"{item['id']} [{item['status']}] {item['title']} — {item['why']}"]
+    if item.get("module"):
+        bits.append(f"module={item['module']}")
+    if item.get("source"):
+        bits.append(f"source={item['source']}")
+    if item.get("tags"):
+        bits.append("tags=" + ",".join(item["tags"]))
+    return " | ".join(bits)
+
+
+def cmd_queue_park(args):
+    if not args:
+        print('Usage: leisure.py queue-park "title" --why "why it caught me" [--source URL] [--module MODULE] [--tags a,b]', file=sys.stderr)
+        return 2
+    title = args[0]
+    opts = parse_opts(args[1:])
+    if not opts.get("why"):
+        print("queue-park requires --why in the resident's own words.", file=sys.stderr)
+        return 2
+    module = opts.get("module")
+    if module and module not in module_map():
+        print(f"Unknown module: {module}", file=sys.stderr)
+        return 2
+    queue = load_queue()
+    item = {
+        "id": next_queue_id(queue),
+        "title": title,
+        "why": opts["why"],
+        "status": "parked",
+        "parked_at": now_iso(),
+    }
+    if opts.get("source"):
+        item["source"] = opts["source"]
+    if module:
+        item["module"] = module
+    if opts.get("tags"):
+        item["tags"] = [t.strip() for t in opts["tags"].split(",") if t.strip()]
+    queue["items"].append(item)
+    save_queue(queue)
+    print(f"Parked curiosity: {format_queue_item(item)}")
+    return 0
+
+
+def cmd_queue_list(args):
+    show_all = "--all" in args
+    queue = load_queue()
+    items = queue.get("items", [])
+    if not show_all:
+        items = [i for i in items if i.get("status") in ("parked", "picked")]
+    if not items:
+        print("Curiosity queue is empty." if show_all else "No parked or picked curiosities.")
+        return 0
+    for item in items:
+        print(format_queue_item(item))
+    return 0
+
+
+def cmd_queue_pick(args):
+    queue = load_queue()
+    if args:
+        item = find_queue_item(queue, args[0])
+        if not item:
+            print(f"No such curiosity: {args[0]}", file=sys.stderr)
+            return 1
+    else:
+        item = next((i for i in queue.get("items", []) if i.get("status") == "parked"), None)
+        if not item:
+            print("No parked curiosities to pick.")
+            return 0
+    if item.get("status") not in ("parked", "picked"):
+        print(f"Curiosity {item['id']} is {item.get('status')}, not pickable.", file=sys.stderr)
+        return 1
+    item["status"] = "picked"
+    item["picked_at"] = now_iso()
+    save_queue(queue)
+    print(f"Picked curiosity: {format_queue_item(item)}")
+    return 0
+
+
+def cmd_queue_done(args):
+    if not args:
+        print('Usage: leisure.py queue-done ID --carryover "what it left behind"', file=sys.stderr)
+        return 2
+    opts = parse_opts(args[1:])
+    if not opts.get("carryover"):
+        print("queue-done requires --carryover: one line of what it left behind.", file=sys.stderr)
+        return 2
+    queue = load_queue()
+    item = find_queue_item(queue, args[0])
+    if not item:
+        print(f"No such curiosity: {args[0]}", file=sys.stderr)
+        return 1
+    item["status"] = "done"
+    item["done_at"] = now_iso()
+    item["carryover"] = opts["carryover"]
+    save_queue(queue)
+    print(f"Done curiosity: {format_queue_item(item)}")
+    print(f"Carryover: {item['carryover']}")
+    return 0
+
+
+def cmd_queue_drop(args):
+    if not args:
+        print('Usage: leisure.py queue-drop ID --reason "why I am letting it go"', file=sys.stderr)
+        return 2
+    opts = parse_opts(args[1:])
+    if not opts.get("reason"):
+        print("queue-drop requires --reason.", file=sys.stderr)
+        return 2
+    queue = load_queue()
+    item = find_queue_item(queue, args[0])
+    if not item:
+        print(f"No such curiosity: {args[0]}", file=sys.stderr)
+        return 1
+    item["status"] = "dropped"
+    item["dropped_at"] = now_iso()
+    item["drop_reason"] = opts["reason"]
+    save_queue(queue)
+    print(f"Dropped curiosity: {format_queue_item(item)}")
+    return 0
+
+
+def cmd_queue_search(terms):
+    if not terms:
+        print("Usage: leisure.py queue-search TERM...", file=sys.stderr)
+        return 2
+    patterns = [re.compile(re.escape(t), re.IGNORECASE) for t in terms]
+    hits = 0
+    for item in load_queue().get("items", []):
+        haystack = " ".join(str(item.get(k, "")) for k in ("id", "title", "why", "source", "module", "carryover", "drop_reason"))
+        haystack += " " + " ".join(item.get("tags", []))
+        if all(p.search(haystack) for p in patterns):
+            hits += 1
+            print(format_queue_item(item))
+    if not hits:
+        print(f"No curiosities match: {' '.join(terms)}")
+    return 0
+
+
 def cmd_stats():
     state = load_state()
     entries = read_log()
     print(f"Pulses logged (actions + nothing): {len(entries)} entries")
     print(f"Actions: {state.get('action_count', 0)}, nothing chosen: {state.get('nothing_count', 0)}")
     print(f"Last pulse: {state.get('last_pulse_at') or 'never'}")
+    queue = load_queue().get("items", [])
+    parked = sum(1 for i in queue if i.get("status") == "parked")
+    picked = sum(1 for i in queue if i.get("status") == "picked")
+    print(f"Curiosity queue: {parked} parked, {picked} picked, {len(queue)} total")
     cmd_project_list()
 
 
@@ -425,6 +665,12 @@ def main(argv):
         "project-list": lambda: cmd_project_list(),
         "project-checkpoint": lambda: cmd_project_checkpoint(args),
         "project-move": lambda: cmd_project_move(args),
+        "queue-park": lambda: cmd_queue_park(args),
+        "queue-list": lambda: cmd_queue_list(args),
+        "queue-pick": lambda: cmd_queue_pick(args),
+        "queue-done": lambda: cmd_queue_done(args),
+        "queue-drop": lambda: cmd_queue_drop(args),
+        "queue-search": lambda: cmd_queue_search(args),
         "stats": lambda: cmd_stats(),
     }
     if command not in handlers:

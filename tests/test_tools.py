@@ -231,6 +231,38 @@ class TestLeisure(HouseTest):
             (REPO / "tools/leisure/modules.json.example").read_text())
         self.assertTrue(registry)
 
+    def test_curiosity_queue_park_pick_done_drop(self):
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-park",
+            "Why validation lags generation",
+            "--why", "The bottleneck moved and I want the custody shape.",
+            "--source", "https://example.invalid/conjectures",
+            "--tags", "science,custody")
+        self.assertIn("q-001", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-list")
+        self.assertIn("Why validation lags generation", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-pick")
+        self.assertIn("[picked]", out)
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-done", "q-001",
+            "--carryover", "Generation is cheap; trust is the scarce lab.")
+        self.assertIn("Carryover:", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-list")
+        self.assertIn("No parked or picked", out)
+        self.run_tool(
+            "tools/leisure/leisure.py", "queue-park",
+            "A thread to release", "--why", "It caught me briefly.")
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-drop", "q-002",
+            "--reason", "The pull faded; parking is not a debt.")
+        self.assertIn("[dropped]", out)
+        queue = json.loads(
+            (self.tmp / "leisure" / "queue" / "curiosity.json").read_text())
+        self.assertEqual([i["status"] for i in queue["items"]],
+                         ["done", "dropped"])
+        self.assertTrue(
+            (self.tmp / "leisure" / "queue" / "CURIOSITY.md").exists())
+
 
 class TestConnectorPromptWatch(HouseTest):
     def setUp(self):
