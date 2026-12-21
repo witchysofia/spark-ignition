@@ -72,8 +72,8 @@ You knock, and wait, and listen for the lock.
   house, gitignored, beside the example. Blanks where the person
   goes.
 - `tools/` — diary, library, leisure, reach-out, file-watch,
-  prompt-watch, associative memory, Discord doorway, dashboard,
-  history, letter-waking, bootstrap diff. Each tool is small, file-based,
+  prompt-watch, connector-prompt-watch, associative memory, Discord doorway, dashboard,
+  history, letter-waking, state-weather, private-scratchpad, bootstrap diff. Each tool is small, file-based,
   and validates before it writes.
 - `docs/` — seams, silences, changelog, Discord doorway, dashboard,
   history, letter-waking, voice notes, memory links, and

@@ -8,7 +8,7 @@
     "workspace/proactivity", "workspace/custom-skills", "workspace/custom-connectors",
     "workspace/avatars"
   ],
-  "exclude_dirs": [".git", "__pycache__", ".ssh", ".aws", ".gnupg", "node_modules", "out", "render"],
+  "exclude_dirs": [".git", "__pycache__", ".ssh", ".aws", ".gnupg", "node_modules", "out", "render", "private-blobs", "private-diffs", "private-scratchpad"],
   "exclude_paths": [],
   "media_exts": [".mp4", ".webm", ".mov", ".mp3", ".wav", ".ogg", ".m4a"],
   "media_dirs": ["workspace/avatars", "workspace/user"],

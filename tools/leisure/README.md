@@ -12,10 +12,21 @@ diary index. Saved items carry a summary in the resident's own words,
 source, date, and trust stamp. Raw captures are quarantined and never
 searched.
 
+Curiosity queue:
+
+- `queue/curiosity.json` plus rendered `queue/CURIOSITY.md` hold
+  things the resident parked to explore later. Parking is not a debt.
+- `queue-park "title" --why "..."` records why it caught the resident,
+  with optional source, module, and tags. A pulse may `queue-pick` one,
+  leave all parked, or choose nothing.
+- `queue-done ID --carryover "..."` requires one line of what the
+  exploration left behind. `queue-drop ID --reason "..."` releases a
+  thread without pretending it was finished.
+
 Pulse rules:
 
-- Read the registry, recent log, and active project state before
-  choosing.
+- Read the registry, recent log, curiosity queue, and active project
+  state before choosing.
 - Choose nothing or 1–3 actions; mixing modules is allowed.
 - Keep it light. Checkpoint unfinished projects with a concrete next
   step; things may be left in the middle.
@@ -37,4 +48,5 @@ External-data rules:
 
 `leisure.py`: validate, modules, log-add, log-list, log-search,
 save-item, search, index, project-new, project-list,
-project-checkpoint, project-move, stats.
+project-checkpoint, project-move, queue-park, queue-list, queue-pick,
+queue-done, queue-drop, queue-search, stats.

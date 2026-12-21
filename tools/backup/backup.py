@@ -34,7 +34,7 @@ DEFAULT_INCLUDE = [
     "memory", "workspace/goals", "workspace/your_files", "workspace/user",
     "workspace/proactivity", "workspace/custom-skills", "workspace/custom-connectors",
 ]
-DEFAULT_EXCLUDE_DIRS = {".git", "__pycache__", ".ssh", ".aws", ".gnupg", "node_modules", "out", "default_dances", ".frames", ".thumbnails", ".uploads", "render"}
+DEFAULT_EXCLUDE_DIRS = {".git", "__pycache__", ".ssh", ".aws", ".gnupg", "node_modules", "out", "default_dances", ".frames", ".thumbnails", ".uploads", "render", "private-blobs", "private-diffs", "private-scratchpad"}
 EXCLUDE_FILE_RE = re.compile(r"(^\.env|secret|credential|\.pem$|\.key$|^id_rsa|token|password)", re.IGNORECASE)
 DEFAULT_MEDIA_EXTS = {".mp4", ".webm", ".mov", ".mp3", ".wav", ".ogg", ".m4a"}
 IMAGE_EXTS = {".webp", ".png", ".jpg", ".jpeg", ".gif"}

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 DATA = Path(os.environ.get("SPARK_IGNITION_DATA", Path(__file__).resolve().parents[2] / "data"))
-PRIVATE_NAMES = {"diary", "mail", "letters"}
+PRIVATE_NAMES = {"diary", "mail", "letters", "state-weather", "private-scratchpad"}
 
 def count_jsonl(path):
     if not path.exists():

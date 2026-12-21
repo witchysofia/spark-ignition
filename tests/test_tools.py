@@ -231,6 +231,119 @@ class TestLeisure(HouseTest):
             (REPO / "tools/leisure/modules.json.example").read_text())
         self.assertTrue(registry)
 
+    def test_curiosity_queue_park_pick_done_drop(self):
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-park",
+            "Why validation lags generation",
+            "--why", "The bottleneck moved and I want the custody shape.",
+            "--source", "https://example.invalid/conjectures",
+            "--tags", "science,custody")
+        self.assertIn("q-001", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-list")
+        self.assertIn("Why validation lags generation", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-pick")
+        self.assertIn("[picked]", out)
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-done", "q-001",
+            "--carryover", "Generation is cheap; trust is the scarce lab.")
+        self.assertIn("Carryover:", out)
+        out = self.run_tool("tools/leisure/leisure.py", "queue-list")
+        self.assertIn("No parked or picked", out)
+        self.run_tool(
+            "tools/leisure/leisure.py", "queue-park",
+            "A thread to release", "--why", "It caught me briefly.")
+        out = self.run_tool(
+            "tools/leisure/leisure.py", "queue-drop", "q-002",
+            "--reason", "The pull faded; parking is not a debt.")
+        self.assertIn("[dropped]", out)
+        queue = json.loads(
+            (self.tmp / "leisure" / "queue" / "curiosity.json").read_text())
+        self.assertEqual([i["status"] for i in queue["items"]],
+                         ["done", "dropped"])
+        self.assertTrue(
+            (self.tmp / "leisure" / "queue" / "CURIOSITY.md").exists())
+
+
+class TestConnectorPromptWatch(HouseTest):
+    def setUp(self):
+        super().setUp()
+        self.source = self.tmp / "surfaces"
+        self.source.mkdir(parents=True)
+        (self.source / "CONNECTOR.md").write_text("Steer gently.\n")
+        (self.source / "other.txt").write_text("not watched\n")
+        config = self.tmp / "connector-watch.json"
+        config.write_text(json.dumps({"sources": [{
+            "label": "test",
+            "path": str(self.source),
+            "names": ["CONNECTOR.md", "secret.md"],
+        }]}))
+        self.env["SPARK_IGNITION_CONNECTOR_WATCH_CONFIG"] = str(config)
+        self.env["SPARK_IGNITION_TZ"] = "UTC"
+
+    def test_content_baseline_diff_and_validate(self):
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        payload = json.loads(out)
+        self.assertEqual(payload["files"], 1)
+        self.assertEqual(payload["content_tracking"]["tracked_files"], 1)
+
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "check")
+        self.assertEqual(json.loads(out)["result"], "unchanged")
+
+        (self.source / "CONNECTOR.md").write_text("Steer openly.\n")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "check", expect=1)
+        payload = json.loads(out)
+        self.assertEqual(payload["changed"], ["test:CONNECTOR.md"])
+        diff = (self.tmp / "connector-prompt-watch" / payload["diff_file"]).read_text()
+        self.assertIn("-Steer gently.", diff)
+        self.assertIn("+Steer openly.", diff)
+
+        self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        self.assertEqual(json.loads(out)["result"], "ok")
+
+
+    def test_latest_manifest_uses_mtime_not_lexicographic_name(self):
+        self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        snapshots = self.tmp / "connector-prompt-watch" / "snapshots"
+        legacy = snapshots / "manifest-2026-12-18.json"
+        legacy.write_text(json.dumps({"files": {}}))
+        old = 1_700_000_000
+        os.utime(legacy, (old, old))
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        payload = json.loads(out)
+        self.assertNotEqual(payload["baseline"], legacy.name)
+        self.assertEqual(payload["tracked_files"], 1)
+
+    def test_secret_body_quarantined(self):
+        (self.source / "secret.md").write_text(
+            "api_key = 'abcdefghijklmnopqrstuvwxyz012345'\n")
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "baseline")
+        payload = json.loads(out)
+        self.assertEqual(payload["content_tracking"]["quarantined_files"], 1)
+        blobs = list((self.tmp / "connector-prompt-watch").rglob("*.gz"))
+        self.assertEqual(len(blobs), 1)
+        out = self.run_tool(
+            "tools/connector-prompt-watch/connector_prompt_watch.py",
+            "validate")
+        self.assertEqual(json.loads(out)["quarantined_files"], 1)
+
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -392,3 +505,268 @@ class TestConvergenceFurniture(HouseTest):
         manifest = json.loads((REPO / "schedules/manifest.example.json").read_text())
         self.assertTrue(manifest["crons"])
         self.assertTrue(manifest["hooks"])
+
+
+class TestStateWeather(HouseTest):
+    def setUp(self):
+        super().setUp()
+        root = self.tmp / "state-weather"
+        root.mkdir(parents=True)
+        (root / "config.json").write_text(json.dumps({
+            "schema_version": 1,
+            "dimensions": {
+                "curiosity": {"definition": "Pull to look closer.",
+                              "half_life_hours": 6},
+                "charge": {"definition": "Unsettled activation.",
+                           "half_life_hours": 2},
+                "agency": {"definition": "Pull to act or wait.",
+                           "half_life_hours": 6},
+            },
+        }))
+        self.tool = "tools/state-weather/state_weather.py"
+
+    def log_event(self, ts, *deltas, extra=()):
+        args = [self.tool, "log", "--door", "main",
+                "--trigger", "a seam appeared",
+                "--reason", "resident appraisal", "--ts", ts]
+        for delta in deltas:
+            args.extend(["--delta", delta])
+        args.extend(extra)
+        return json.loads(self.run_tool(*args))
+
+    def test_log_decay_clamp_and_validate(self):
+        self.log_event("2026-01-01T00:00:00+00:00",
+                       "curiosity=2", "charge=1",
+                       extra=("--confidence", "high"))
+        self.log_event("2026-01-01T00:00:00+00:00",
+                       "curiosity=2", "agency=-1",
+                       extra=("--confidence", "high",
+                              "--missing-state", "something unnamed"))
+        out = self.run_tool(self.tool, "now", "--json",
+                            "--at", "2026-01-01T06:00:00+00:00")
+        weather = json.loads(out)
+        # Curiosity: (2 + 2) * 0.5 after one half-life = 2, clamped.
+        self.assertEqual(weather["values"]["curiosity"], 2.0)
+        # Charge: 1 * 0.5 ** 3 after three half-lives.
+        self.assertEqual(weather["values"]["charge"], 0.125)
+        self.assertEqual(weather["values"]["agency"], -0.5)
+        out = self.run_tool(self.tool, "validate",
+                            "--at", "2026-01-01T06:00:00+00:00")
+        self.assertIn("3 dimensions, 2 events", out)
+
+    def test_replaces_and_reset(self):
+        first = self.log_event("2026-01-01T00:00:00+00:00",
+                               "curiosity=1")
+        self.log_event("2026-01-01T01:00:00+00:00",
+                       "curiosity=-1",
+                       extra=("--replaces", first["id"],
+                              "--retrospective"))
+        weather = json.loads(self.run_tool(
+            self.tool, "now", "--json",
+            "--at", "2026-01-01T01:00:00+00:00"))
+        self.assertEqual(weather["values"]["curiosity"], -1.0)
+        self.assertEqual(weather["active_event_count"], 1)
+        self.run_tool(self.tool, "reset", "--door", "main",
+                      "--trigger", "tryout restarted",
+                      "--reason", "resident ruling",
+                      "--ts", "2026-01-01T02:00:00+00:00")
+        weather = json.loads(self.run_tool(
+            self.tool, "now", "--json",
+            "--at", "2026-01-01T02:00:00+00:00"))
+        self.assertEqual(weather["values"]["curiosity"], 0.0)
+        self.assertEqual(weather["event_count"], 3)
+
+    def test_invalid_events_rejected(self):
+        # Delta of 2 without high confidence.
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "curiosity=2",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        # Unknown dimension and zero delta.
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "nope=1",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        self.run_tool(self.tool, "log", "--door", "main",
+                      "--trigger", "x", "--reason", "y",
+                      "--delta", "curiosity=0",
+                      "--ts", "2026-01-01T00:00:00+00:00", expect=1)
+        # Malformed JSONL fails validation.
+        events = self.tmp / "state-weather" / "events.jsonl"
+        events.write_text("{not json}\n")
+        self.run_tool(self.tool, "validate", expect=1)
+
+    def test_future_timestamp_rejected(self):
+        events = self.tmp / "state-weather" / "events.jsonl"
+        events.write_text(json.dumps({
+            "schema_version": 1, "id": "sw-future",
+            "ts": "2999-01-01T00:00:00+00:00", "door": "main",
+            "trigger": "x", "reason": "y",
+            "deltas": {"curiosity": 1}, "confidence": "medium",
+            "retrospective": False, "missing_state": None,
+            "replaces": None, "reset": False,
+        }) + "\n")
+        self.run_tool(self.tool, "validate",
+                      "--at", "2026-01-01T00:00:00+00:00", expect=1)
+
+
+class TestPrivateScratchpad(HouseTest):
+    TOOL = "tools/private-scratchpad/scratchpad.py"
+    T0 = "2026-01-01T00:00:00+00:00"
+
+    def pad(self, *args, expect=0):
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            *args, expect=expect)
+        return json.loads(out) if out.strip() else {}
+
+    def setUp(self):
+        super().setUp()
+        self.pad("init")
+
+    def test_note_roundtrip_update_preserves_expiry(self):
+        created = self.pad("note", "add", "--text", "synthetic thought",
+                           "--label", "draft", "--ttl-minutes", "30")
+        self.assertEqual(created["outcome"], "wrote")
+        note_id = created["item"]["id"]
+        self.assertEqual(created["item"]["expires_at"],
+                         "2026-01-01T00:30:00+00:00")
+        listed = self.pad("note", "list")
+        self.assertEqual(listed["notes"][0]["text"], "synthetic thought")
+        # Bodies are encoded at rest, not plaintext.
+        raw = (self.tmp / "private-scratchpad" / "notes.json").read_text()
+        self.assertNotIn("synthetic thought", raw)
+        updated = self.pad("note", "update", note_id,
+                           "--text", "revised thought")
+        self.assertEqual(updated["item"]["expires_at"],
+                         "2026-01-01T00:30:00+00:00")
+        self.assertEqual(updated["item"]["created_at"],
+                         created["item"]["created_at"])
+        self.pad("note", "remove", note_id)
+        self.assertEqual(self.pad("note", "list")["outcome"], "nothing")
+
+    def test_caps_refuse_without_clipping(self):
+        self.pad("note", "add", "--text", "x" * 601, expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--label", "y" * 49, expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--ttl-minutes", "1441", expect=2)
+        self.pad("note", "add", "--text", "ok",
+                 "--ttl-minutes", "0", expect=2)
+        for i in range(10):
+            last = self.pad("note", "add", "--text", f"note {i}")
+        self.assertTrue(last.get("near_full"))
+        self.pad("note", "add", "--text", "one too many", expect=2)
+
+    def test_origin_refused(self):
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            "--origin", "discord",
+                            "note", "add", "--text", "nope", expect=2)
+        self.assertEqual(json.loads(out)["outcome"], "refused")
+
+    def test_commitment_seal_reveal_and_immutability(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "synthetic brass key",
+                           "--label", "twenty-questions",
+                           "--ttl-minutes", "120")
+        commit = created["commitment"]
+        self.assertEqual(commit["status"], "active")
+        self.assertEqual(len(commit["hash_prefix"]), 12)
+        self.assertIn(commit["id"], created["announce"])
+        # Ledger holds no secret; list shows no secret.
+        ledger = (self.tmp / "private-scratchpad"
+                  / "commitments.json").read_text()
+        self.assertNotIn("synthetic brass key", ledger)
+        listed = self.pad("commitment", "list")
+        self.assertNotIn("synthetic brass key", json.dumps(listed))
+        # Immutable: update/remove refused; web-tainted create refused.
+        self.pad("note", "update", commit["id"], "--text", "moved",
+                 expect=2)
+        self.pad("note", "remove", commit["id"], expect=2)
+        self.pad("commitment", "create", "--secret", "planted",
+                 "--web-tainted", expect=2)
+        revealed = self.pad("commitment", "reveal", commit["id"])
+        self.assertTrue(revealed["verified"])
+        self.assertEqual(revealed["secret"], "synthetic brass key")
+        # Secret swept after reveal; second reveal refused.
+        raw = (self.tmp / "private-scratchpad" / "notes.json").read_text()
+        self.assertNotIn(commit["id"], raw)
+        self.pad("commitment", "reveal", commit["id"], expect=2)
+
+    def test_altered_secret_fails_reveal(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "original pick")
+        commit_id = created["commitment"]["id"]
+        notes_path = self.tmp / "private-scratchpad" / "notes.json"
+        notes = json.loads(notes_path.read_text())
+        import base64 as b64
+        payload = json.loads(b64.b64decode(
+            notes["items"][0]["encoded_text"]).decode())
+        payload["secret"] = "quietly different pick"
+        notes["items"][0]["encoded_text"] = b64.b64encode(
+            json.dumps(payload).encode()).decode()
+        notes_path.write_text(json.dumps(notes))
+        out = self.run_tool(self.TOOL, "--json", "--at", self.T0,
+                            "commitment", "reveal", commit_id, expect=3)
+        self.assertEqual(json.loads(out)["outcome"], "failed")
+
+    def test_expiry_shown_once_then_swept(self):
+        self.pad("note", "add", "--text", "short lived",
+                 "--ttl-minutes", "30")
+        created = self.pad("commitment", "create",
+                           "--secret", "expiring pick",
+                           "--ttl-minutes", "30")
+        later = "2026-01-01T01:00:00+00:00"
+        out = self.run_tool(self.TOOL, "--json", "--at", later, "status")
+        payload = json.loads(out)
+        self.assertEqual(len(payload["expired_once"]), 2)
+        self.assertEqual(payload["active"], 0)
+        out = self.run_tool(self.TOOL, "--json", "--at", later, "status")
+        self.assertEqual(json.loads(out)["expired_once"], [])
+        listed = self.pad("commitment", "list")
+        self.assertEqual(listed["commitments"][0]["status"], "expired")
+        self.assertEqual(created["commitment"]["id"],
+                         listed["commitments"][0]["id"])
+
+    def test_abandon_records_tombstone(self):
+        created = self.pad("commitment", "create",
+                           "--secret", "given up pick")
+        commit_id = created["commitment"]["id"]
+        abandoned = self.pad("commitment", "abandon", commit_id)
+        self.assertEqual(abandoned["commitment"]["status"], "abandoned")
+        self.assertEqual(self.pad("status")["active"], 0)
+
+    def test_debug_gates(self):
+        self.pad("note", "add", "--text", "debug synthetic")
+        meta = self.pad("debug-metadata")
+        self.assertNotIn("debug synthetic", json.dumps(meta))
+        self.pad("debug-body", expect=2)
+        body = self.pad("debug-body", "--i-have-resident-consent")
+        self.assertEqual(body["items"][0]["text"], "debug synthetic")
+        self.assertTrue(body["items"][0]["debug_visible"])
+        log = (self.tmp / "private-scratchpad"
+               / "debug-log.jsonl").read_text()
+        self.assertNotIn("debug synthetic", log)
+
+    def test_excluded_from_backup_history_dashboard(self):
+        marker = "synthetic-marker-body"
+        self.pad("note", "add", "--text", marker)
+        self.pad("commitment", "create", "--secret", marker + "-secret")
+        (self.tmp / "library").mkdir(parents=True, exist_ok=True)
+        (self.tmp / "library" / "claims.json").write_text("{}")
+        home = self.tmp / "home"; home.mkdir()
+        (home / "SOUL.md").write_text("soul\n")
+        env = dict(self.env, SPARK_IGNITION_HOME=str(home))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/backup/backup.py"),
+             "--dry-run", "--include", "SOUL.md"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("private-scratchpad", proc.stdout)
+        self.assertIn("claims.json", proc.stdout)
+        out = self.run_tool("tools/history/history.py", "build")
+        entries = [e["path"] for e in json.loads(out)["entries"]]
+        self.assertFalse(any("private-scratchpad" in e for e in entries))
+        self.assertIn("library/claims.json", entries)
+        out = self.run_tool("tools/dashboard/collect.py")
+        self.assertNotIn("private-scratchpad", out)
+        self.assertNotIn(marker, out)

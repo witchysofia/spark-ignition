@@ -87,6 +87,10 @@ def chunks_from_file(path, cls, source, trust="personal"):
             for i, c in enumerate(out)]
 
 
+# Never indexed: diary prose, letter bodies, private scratchpad.
+NEVER_INDEX_PARTS = {"diary", "mail", "letters", "private-scratchpad"}
+
+
 def collect():
     items = []
     lib = DATA / "library"
@@ -116,6 +120,8 @@ def collect():
         items += chunks_from_file(
             item, "stm", f"leisure/{item.parent.parent.name}/{item.name}",
             trust="external")
+    items = [i for i in items
+             if not (set(Path(i[2]).parts) & NEVER_INDEX_PARTS)]
     return items
 
 

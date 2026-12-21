@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 DATA = Path(os.environ.get("SPARK_IGNITION_DATA", Path(__file__).resolve().parents[2] / "data"))
-EXCLUDED_PARTS = {"diary", "mail", "letters", "backup", "uploads", "media"}
+EXCLUDED_PARTS = {"diary", "mail", "letters", "backup", "uploads", "media", "private-blobs", "private-diffs", "state-weather", "private-scratchpad"}
 EXCLUDED_SUFFIXES = {".b64", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".mp4"}
 
 def is_excluded(path):

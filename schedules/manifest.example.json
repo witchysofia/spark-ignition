@@ -13,6 +13,7 @@
     {"id": "file-watch", "poll_seconds": 3600, "kind": "hook", "purpose": "Standing-file changes"},
     {"id": "diff-history-snapshot", "poll_seconds": 3600, "kind": "hook", "purpose": "Silent snapshot"},
     {"id": "prompt-watch", "poll_seconds": 21600, "kind": "hook", "purpose": "Prompt changes"},
+    {"id": "connector-prompt-watch", "poll_seconds": 21600, "kind": "hook", "purpose": "Connector and conditional prompt changes with private local diffs"},
     {"id": "house-history-build", "poll_seconds": 86400, "kind": "hook", "purpose": "Silent metadata build"}
   ]
 }
