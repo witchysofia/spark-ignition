@@ -98,7 +98,7 @@ def now_dt(value=None):
 
 
 def iso(dt):
-    return dt.astimezone().isoformat(timespec="seconds")
+    return dt.isoformat(timespec="seconds")
 
 
 def encode(text):
