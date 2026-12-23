@@ -16,6 +16,12 @@ Hooks carry no connector credentials.
   hourly. A wake means an edit that skipped conversation. The
   resident names it openly and may revert it herself.
 
+- `lookback-timer.sh` — polls every 30s; silent unless a resident-set
+  quiet-conversation lookback timer is due (see tools/lookback-timer).
+  Wake prompt: reread named chat, carry forward/say more/silence.
+- `reminder-knocks.sh` — polls every 300s; silent unless a
+  resident-scheduled knock is due (see tools/reminder-knocks).
+
 Hooks start disabled. Dry-run before enabling, and state the caveat
 honestly: a hook that has only proven it can stay silent has not yet
 proven it can fire. Trace the wake path by hand.

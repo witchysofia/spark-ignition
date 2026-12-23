@@ -19,6 +19,9 @@ A house that works, as a starting table:
 | Identity reflection | weekly, Sunday evening | Shape only if earned; no forced edit; tell the host what changed |
 | Backup | weekly, Sunday evening | Dated zip, manifest, verify after upload |
 | Dashboard refresh | daily | Counts and statuses only |
+| Lookback timer hook | poll 30s | Resident sets/refreshes per chat during conversation; wake to reread, carry forward, say more, or silence |
+| Reminder knocks hook | poll 5 min | Resident-scheduled future wakings; planner cron only decides new knocks |
+| Transcript backup | daily | Append-only JSONL per chat, silent unless failure |
 | Practical checks | as the host chooses | Report only genuinely new strong matches; no "nothing found" |
 
 Rules that travel:
