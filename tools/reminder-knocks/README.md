@@ -9,3 +9,5 @@ recent chat first and close quietly if handled.
     # room defaults main; wake worker delivers to that side room
     reminder_knocks.py due
     reminder_knocks.py done ID
+
+Optional repeat_days (6th arg): done reschedules +N days, e.g. 1 daily.
