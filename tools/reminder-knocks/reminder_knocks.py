@@ -12,7 +12,7 @@ if __name__=='__main__':
  if cmd=='due':
   now=datetime.now().astimezone();print(json.dumps([r for r in load() if not r.get('done') and datetime.fromisoformat(r['at'])<=now]))
  elif cmd=='add':
-  r=load();r.append({'id':sys.argv[2],'at':sys.argv[3],'text':sys.argv[4],'done':False});save(r);print('added',sys.argv[2])
+  r=load();room=sys.argv[5] if len(sys.argv)>5 else 'main';r.append({'id':sys.argv[2],'at':sys.argv[3],'text':sys.argv[4],'room':room,'done':False});save(r);print('added',sys.argv[2])
  elif cmd=='done':
   r=load()
   for x in r:
