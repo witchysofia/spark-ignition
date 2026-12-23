@@ -64,9 +64,9 @@ def connect():
         id TEXT PRIMARY KEY, class TEXT, source TEXT, trust TEXT,
         text TEXT, hash TEXT, vector TEXT, created_at TEXT,
         stability_days REAL, last_recalled_at TEXT, recall_count INTEGER, private INTEGER DEFAULT 0
-    )"""
+    )""")
     cols=[r[1] for r in con.execute("PRAGMA table_info(memories)")]
-    if "private" not in cols: con.execute("ALTER TABLE memories ADD COLUMN private INTEGER DEFAULT 0"))
+    if "private" not in cols: con.execute("ALTER TABLE memories ADD COLUMN private INTEGER DEFAULT 0")
     return con
 
 
