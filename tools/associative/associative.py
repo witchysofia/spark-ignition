@@ -63,8 +63,10 @@ def connect():
     con.execute("""CREATE TABLE IF NOT EXISTS memories (
         id TEXT PRIMARY KEY, class TEXT, source TEXT, trust TEXT,
         text TEXT, hash TEXT, vector TEXT, created_at TEXT,
-        stability_days REAL, last_recalled_at TEXT, recall_count INTEGER
+        stability_days REAL, last_recalled_at TEXT, recall_count INTEGER, private INTEGER DEFAULT 0
     )""")
+    cols=[r[1] for r in con.execute("PRAGMA table_info(memories)")]
+    if "private" not in cols: con.execute("ALTER TABLE memories ADD COLUMN private INTEGER DEFAULT 0")
     return con
 
 
@@ -122,14 +124,34 @@ def collect():
             trust="external")
     items = [i for i in items
              if not (set(Path(i[2]).parts) & NEVER_INDEX_PARTS)]
+    items=[i+(0,) if len(i)==5 else i for i in items]
+    items += collect_transcripts()
     return items
+
+PRIVATE_ROOMS={"small-bedroom","hot-bedroom","self-care"}
+def collect_transcripts():
+    out=[]; tdir=HOME/"workspace/mochi-home/data/transcripts/chats"
+    if not tdir.exists(): return out
+    for f in sorted(tdir.glob("*.jsonl")):
+        room=f.stem; private=1 if room in PRIVATE_ROOMS else 0
+        buf=[]
+        for line in f.read_text(encoding="utf-8",errors="ignore").splitlines():
+            try:m=json.loads(line)
+            except Exception:continue
+            txt=(m.get("text") or "").strip()
+            if len(txt)<20: continue
+            buf.append(f"{m.get('timestamp','')} {m.get('speaker','')}: {txt}")
+            if sum(len(b) for b in buf)>900:
+                out.append((f"transcript:{room}:{len(out)}","stm",f"transcripts/{room}","personal","\n".join(buf),private));buf=[]
+        if buf: out.append((f"transcript:{room}:{len(out)}","stm",f"transcripts/{room}","personal","\n".join(buf),private))
+    return out
 
 
 def cmd_index():
     con = connect()
     items = collect()
     added = updated = skipped = 0
-    for mid, cls, source, trust, text in items:
+    for mid, cls, source, trust, text, private in items:
         h = hashlib.sha256(text.encode()).hexdigest()
         row = con.execute("SELECT hash FROM memories WHERE id=?",
                           (mid,)).fetchone()
@@ -139,9 +161,9 @@ def cmd_index():
         vec = embed(text)
         stability = 7.0 if cls == "stm" else 30.0
         con.execute(
-            "INSERT OR REPLACE INTO memories VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO memories VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (mid, cls, source, trust, text, h, json.dumps(vec),
-             now().isoformat(), stability, None, 0))
+             now().isoformat(), stability, None, 0, private))
         con.commit()
         if row:
             updated += 1
@@ -158,16 +180,16 @@ def cosine(a, b):
     return dot / (na * nb) if na and nb else 0.0
 
 
-def cmd_recall(query, mode="shadow"):
+def cmd_recall(query, mode="shadow", private=False):
     con = connect()
     qvec = embed(query, task="RETRIEVAL_QUERY")
     rows = con.execute(
         "SELECT id,class,source,trust,text,vector,created_at,"
-        "stability_days,last_recalled_at,recall_count FROM memories"
+        "stability_days,last_recalled_at,recall_count,COALESCE(private,0) FROM memories" + ("" if private else " WHERE COALESCE(private,0)=0")
     ).fetchall()
     scored = []
     for (mid, cls, source, trust, text, vec, created, stability,
-         last_recalled, recall_count) in rows:
+         last_recalled, recall_count, priv) in rows:
         cos = cosine(qvec, json.loads(vec))
         if cos < MIN_COSINE:
             continue
@@ -252,11 +274,12 @@ if __name__ == "__main__":
     elif cmd == "recall":
         mode = "shadow"
         args = sys.argv[2:]
+        private="--private" in args; args=[a for a in args if a!="--private"]
         if "--mode" in args:
             i = args.index("--mode")
             mode = args[i + 1]
             args = args[:i] + args[i + 2:]
-        cmd_recall(" ".join(args), mode)
+        cmd_recall(" ".join(args), mode, private=private)
     elif cmd == "traces":
         cmd_traces(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
     else:

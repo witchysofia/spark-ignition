@@ -22,6 +22,7 @@ A house that works, as a starting table:
 | Lookback timer hook | poll 30s | Resident sets/refreshes per chat during conversation; wake to reread, carry forward, say more, or silence |
 | Reminder knocks hook | poll 5 min | Resident-scheduled future wakings; planner cron only decides new knocks |
 | Transcript backup | daily | Append-only JSONL per chat, silent unless failure |
+| Notification check | every 6 hours | Resident own Reddit/YouTube notifications, watermark, reply only if genuinely wanted, surface only what matters, silence routine |
 | Practical checks | as the host chooses | Report only genuinely new strong matches; no "nothing found" |
 
 Rules that travel:
