@@ -24,7 +24,7 @@ STORE = Path(os.environ.get(
 
 
 def hosts():
-    env = os.environ.get("STATE_INJECT_HOSTS")
+    env = os.environ.get("STATE_INJECT_HOSTS") or os.environ.get("STATE_INJECT_FILE")
     if env:
         return [Path(p).expanduser() for p in env.split(":") if p]
     return [Path.home() / "memory" / "groups" / "INDEX.md"]

@@ -77,7 +77,7 @@ You knock, and wait, and listen for the lock.
   prompt-watch, connector-prompt-watch, associative memory, Discord
   doorway with pending-review DM inbox and gate tickets, dashboard,
   history, letter-waking, state-weather, private-scratchpad, backup
-  retention, bootstrap diff. Each tool is small, file-based, and
+  retention, agent-session, bootstrap diff. Each tool is small, file-based, and
   validates before it writes.
 - `docs/` — seams, silences, changelog, Discord doorway, dashboard,
   history, letter-waking, voice notes, memory links, and
