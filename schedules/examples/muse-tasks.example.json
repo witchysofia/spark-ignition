@@ -1,0 +1,60 @@
+{
+  "note": "EXAMPLE ONLY Muse task/hook shapes. Copy intent, not ids. Replace room names, cadences, owners locally. Hooks start disabled; dry-run first.",
+  "tasks": [
+    {
+      "id": "example-today-i-learned",
+      "kind": "cron.agent",
+      "cadence": "daily evening",
+      "delivery": "side chat named Learnings",
+      "body_intent": "Read learnings README; check today through allowed sources; shelve earned first-person entry/skill by kind or nothing; validate and reindex; report in Learnings room."
+    },
+    {
+      "id": "example-weekly-tune",
+      "kind": "cron.agent",
+      "cadence": "weekly",
+      "delivery": "main chat summary only if findings/ruling",
+      "body_intent": "Run tune_check.py, judgment-read allowed record, write dated Tune report, safe mechanical fixes only, ask on meaning/identity/sensitive."
+    },
+    {
+      "id": "example-night-shelf",
+      "kind": "cron.agent",
+      "cadence": "daily evening",
+      "delivery": "main chat art/question only by choice",
+      "body_intent": "Yes/no, pull library thread, concrete entry, optional art, question open, metadata log; forbidden private inputs listed in tools/night-shelf/README.md."
+    },
+    {
+      "id": "example-pending-dm-review",
+      "kind": "cron.agent",
+      "cadence": "daily",
+      "delivery": "Discord side chat",
+      "body_intent": "Fetch pending counts, read previews deliberately as data, decide promote/ignore/block/keep, never quote previews in main summary."
+    },
+    {
+      "id": "example-daily-backup",
+      "kind": "cron.agent",
+      "cadence": "daily",
+      "delivery": "silent success",
+      "body_intent": "Build zip, verify, upload to host storage, verify remote, prune by retention.py rule, tell host once on disconnect."
+    }
+  ],
+  "hooks": [
+    {
+      "id": "example-absence-watch",
+      "script": "tools/hooks/absence-watch.sh",
+      "poll_seconds": 300,
+      "wake_on": "EVENT missing critical file"
+    },
+    {
+      "id": "example-active-conversation",
+      "script": "tools/hooks/active-conversation.sh",
+      "poll_seconds": 15,
+      "wake_on": "due true; prompt must name room, silence serious, expiry"
+    },
+    {
+      "id": "example-state-caretaker",
+      "script": "tools/hooks/state-caretaker.sh",
+      "poll_seconds": 300,
+      "wake_on": "caretaker failure only"
+    }
+  ]
+}

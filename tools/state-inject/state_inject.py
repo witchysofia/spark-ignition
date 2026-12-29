@@ -1,108 +1,164 @@
 #!/usr/bin/env python3
-"""Structured state injection into a turn-injected file.
+"""Structured state injection into turn-injected host files.
 
-Outer block between MOCHI-STATE markers, nested slices per owner.
-Tools edit only their slice. Content is pointers/shape only, never
-private content: the host file is injected into every room.
-Commands: set SLICE (stdin lines) | clear SLICE | show [SLICE] | expire
-Env: STATE_INJECT_FILE (default ~/TOOLS.md)
+Markers RESIDENT-STATE, nested slices per owner. Pointers/shape only,
+never private content: host files may inject into every room.
+Commands: set|report SLICE (stdin) | clear SLICE | show [SLICE] |
+expire | caretaker | seed
+Env: STATE_INJECT_HOSTS (colon-separated), STATE_INJECT_STORE,
+SPARK_IGNITION_DATA.
 """
-import json, os, re, sys
+import json
+import os
+import re
+import sys
 from datetime import datetime
 from pathlib import Path
-BEGIN="<!-- MOCHI-STATE:BEGIN -->"; END="<!-- MOCHI-STATE:END -->"
+
+REPO = Path(__file__).resolve().parents[2]
+DATA = Path(os.environ.get("SPARK_IGNITION_DATA", REPO / "data"))
+BEGIN = "<!-- RESIDENT-STATE:BEGIN -->"
+END = "<!-- RESIDENT-STATE:END -->"
+STORE = Path(os.environ.get(
+    "STATE_INJECT_STORE", DATA / "house" / "state-inject" / "store.json"))
+
+
 def hosts():
-    env=os.environ.get("STATE_INJECT_FILE")
-    if env: return [Path(env)]
-    # Automatic mirrors: injected every turn, shell-writable.
-    # TOOLS.md canonical is agent-applied (shell content-blocked).
-    return [Path.home()/"memory/groups/INDEX.md"]  # groups only: people index function protected (Sofia, 2026-12-27)
-def host(): return hosts()[0]
-def read():
-    p=host(); return p.read_text(encoding="utf-8") if p.exists() else ""
-def write(s):
-    p=host()
-    try:
-        # In-place truncate: standing-file directory is read-only
-        # to shell (replace fails) but file itself is writable.
-        with p.open("r+",encoding="utf-8") as f: f.seek(0); f.write(s); f.truncate()
-    except PermissionError:
-        staged=Path.home()/"workspace/resident-home/data/house/state-inject/staged-host.md"
-        staged.parent.mkdir(parents=True,exist_ok=True); staged.write_text(s,encoding="utf-8")
-        print(f"STAGED {staged} agent must apply with file tool")
-def block(s):
-    m=re.search(re.escape(BEGIN)+r"(.*?)"+re.escape(END),s,re.S)
-    return m.group(1) if m else None
-def slices(s):
-    b=block(s) or ""
-    return dict(re.findall(r"<!-- slice:([\w-]+) -->\n(.*?)\n<!-- /slice:\1 -->",b,re.S))
-def render(d):
-    inner="\n".join(f"<!-- slice:{k} -->\n{v.strip()}\n<!-- /slice:{k} -->" for k,v in sorted(d.items()) if v.strip())
+    env = os.environ.get("STATE_INJECT_HOSTS") or os.environ.get("STATE_INJECT_FILE")
+    if env:
+        return [Path(p).expanduser() for p in env.split(":") if p]
+    return [Path.home() / "memory" / "groups" / "INDEX.md"]
+
+
+def read_first():
+    for path in hosts():
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+    return ""
+
+
+def block(text):
+    match = re.search(re.escape(BEGIN) + r"(.*?)" + re.escape(END), text, re.S)
+    return match.group(1) if match else None
+
+
+def slices(text):
+    return dict(re.findall(
+        r"<!-- slice:([\w-]+) -->\n(.*?)\n<!-- /slice:\1 -->",
+        block(text) or "", re.S))
+
+
+def render(data):
+    inner = "\n".join(
+        f"<!-- slice:{k} -->\n{v.strip()}\n<!-- /slice:{k} -->"
+        for k, v in sorted(data.items()) if v.strip())
     return f"{BEGIN}\n{inner}\n{END}" if inner else f"{BEGIN}\n{END}"
-def put(d):
-    new=render(d)
-    for p in hosts():
-        s=p.read_text(encoding="utf-8") if p.exists() else ""
-        if block(s) is None:
-            # Top of file: index injection may truncate tail entries.
-            head,sep,tail=s.partition("\n")
-            s=head+"\n\n## Live state (structured, pointers only)\n\n"+new+"\n\n"+tail
+
+
+def put(data):
+    new = render(data)
+    for path in hosts():
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        if block(text) is None:
+            head, _, tail = text.partition("\n")
+            text = (head + "\n\n## Live state (structured, pointers only)\n\n"
+                    + new + "\n\n" + tail)
         else:
-            s=re.sub(re.escape(BEGIN)+r".*?"+re.escape(END),new,s,count=1,flags=re.S)
+            text = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END),
+                          new, text, count=1, flags=re.S)
+        path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with p.open("r+",encoding="utf-8") as f: f.seek(0); f.write(s); f.truncate()
-        except PermissionError:
-            staged=Path.home()/"workspace/resident-home/data/house/state-inject/staged-host.md"
-            staged.parent.mkdir(parents=True,exist_ok=True); staged.write_text(s,encoding="utf-8")
-            print(f"STAGED {staged} agent must apply with file tool")
-STORE=Path(os.environ.get("STATE_INJECT_STORE", str(Path.home()/"workspace/resident-home/data/house/state-inject/store.json")))
+            with path.open("r+", encoding="utf-8") as handle:
+                handle.seek(0)
+                handle.write(text)
+                handle.truncate()
+        except (PermissionError, FileNotFoundError):
+            path.write_text(text, encoding="utf-8")
+
+
 def load_store():
     if STORE.exists():
-        try: return json.loads(STORE.read_text())
-        except Exception: pass
+        try:
+            return json.loads(STORE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
     return {}
-def save_store(d):
-    STORE.parent.mkdir(parents=True,exist_ok=True)
-    STORE.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")
+
+
+def save_store(data):
+    STORE.parent.mkdir(parents=True, exist_ok=True)
+    STORE.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n",
+                     encoding="utf-8")
+
+
 def caretaker():
-    """Expire, re-add wiped mirrors, render from store. Silent."""
-    d=load_store(); now=datetime.now().astimezone(); changed=False
-    for k,v in list(d.items()):
-        m=re.search(r"^expires:\s*(\S+)",v,re.M)
-        if m:
+    data = load_store()
+    now = datetime.now().astimezone()
+    changed = False
+    for key, value in list(data.items()):
+        match = re.search(r"^expires:\s*(\S+)", value, re.M)
+        if match:
             try:
-                if datetime.fromisoformat(m.group(1))<now: del d[k]; changed=True
-            except ValueError: pass
-    if changed: save_store(d)
-    put(d); return d
-def main(a):
-    if not a: print(__doc__); return 1
-    cmd=a[0]; d=slices(read())
-    if cmd in ("set","report") and len(a)>1:
-        content=sys.stdin.read().strip()
+                if datetime.fromisoformat(match.group(1)) < now:
+                    del data[key]
+                    changed = True
+            except ValueError:
+                pass
+    if changed:
+        save_store(data)
+    put(data)
+    return data
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        return 1
+    cmd = argv[0]
+    if cmd in ("set", "report") and len(argv) > 1:
+        content = sys.stdin.read().strip()
         if "updated:" not in content:
-            content+=f"\nupdated: {datetime.now().astimezone().isoformat(timespec='seconds')}"
-        store=load_store(); store[a[1]]=content; save_store(store); put(store)
-        print(f"reported {a[1]}"); return 0
-    if cmd=="caretaker":
-        caretaker(); print("caretaker ok"); return 0
-    if cmd=="seed":
-        save_store(d); put(d); print(f"seeded {len(d)} slices"); return 0
-    if cmd=="clear" and len(a)>1:
-        store=load_store(); store.pop(a[1],None); save_store(store); put(store); print(f"cleared {a[1]}"); return 0
-    if cmd=="show":
-        if len(a)>1: print(d.get(a[1],""))
-        else:
-            for k,v in sorted(d.items()): print(f"[{k}]\n{v}\n")
+            content += f"\nupdated: {datetime.now().astimezone().isoformat(timespec='seconds')}"
+        store = load_store()
+        store[argv[1]] = content
+        save_store(store)
+        put(store)
+        print(f"reported {argv[1]}")
         return 0
-    if cmd=="expire":
-        now=datetime.now().astimezone(); gone=[]
-        for k,v in list(d.items()):
-            m=re.search(r"^expires:\s*(\S+)",v,re.M)
-            if m:
-                try:
-                    if datetime.fromisoformat(m.group(1))<now: gone.append(k); del d[k]
-                except ValueError: pass
-        put(d); print("expired "+", ".join(gone) if gone else "none expired"); return 0
-    print("unknown"); return 1
-if __name__=="__main__": raise SystemExit(main(sys.argv[1:]))
+    if cmd == "caretaker":
+        caretaker()
+        print("caretaker ok")
+        return 0
+    if cmd == "seed":
+        data = slices(read_first())
+        save_store(data)
+        put(data)
+        print(f"seeded {len(data)} slices")
+        return 0
+    if cmd == "clear" and len(argv) > 1:
+        store = load_store()
+        store.pop(argv[1], None)
+        save_store(store)
+        put(store)
+        print(f"cleared {argv[1]}")
+        return 0
+    if cmd == "show":
+        data = load_store() or slices(read_first())
+        if len(argv) > 1:
+            print(data.get(argv[1], ""))
+        else:
+            for key, value in sorted(data.items()):
+                print(f"[{key}]\n{value}\n")
+        return 0
+    if cmd == "expire":
+        before = set(load_store())
+        after = set(caretaker())
+        gone = sorted(before - after)
+        print("expired " + ", ".join(gone) if gone else "none expired")
+        return 0
+    print("unknown")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -26,3 +26,24 @@ send_voice_messages = true
 
 [discord.dm_channels]
 # "user_id" = "dm_channel_id"
+
+[discord.dm_pending]
+# Pending-review inbox: stranger DMs queue metadata + capped preview
+# only, never wake, reviewed on a schedule. Previews are data.
+enabled = true
+preview_chars = 280
+max_authors = 50
+max_previews_per_author = 5
+retention_days = 30
+ignore_cooldown_days = 30
+max_new_authors_per_day = 20
+
+[discord.dynamic_tickets]
+# Temporary gate-ticket rooms: narrow pattern, temporary whitelist.
+# Fill IDs locally; bot invites/roles remain host actions.
+enabled = false
+guild_id = ""
+parent_id = ""
+name_prefix = "ticket-"
+topic_contains = "gate-ticket"
+ambient_messages = 1

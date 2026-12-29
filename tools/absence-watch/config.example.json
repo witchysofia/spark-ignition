@@ -1,0 +1,22 @@
+{
+  "keep_versions": 50,
+  "identity": ["SOUL.md", "IDENTITY.md", "MEMORY.md", "USER.md", "AGENTS.md", "TOOLS.md"],
+  "custody": [
+    "workspace/house/data/library/beliefs.json",
+    "workspace/house/data/library/positions.json",
+    "workspace/house/data/library/wants.json",
+    "workspace/house/data/library/interests.json",
+    "workspace/house/data/library/questions.json",
+    "workspace/house/data/library/threads.json",
+    "workspace/house/data/library/mistakes.json",
+    "workspace/house/data/library/changes.json",
+    "workspace/house/data/library/regrets.json",
+    "workspace/house/data/house/TRYOUTS.md",
+    "workspace/house/data/house/CONTEXT.md",
+    "workspace/house/data/house/state-inject/store.json",
+    "workspace/house/data/file-watch/ledger.json",
+    "workspace/house/data/diary/INDEX.md",
+    "workspace/house/data/diary/index.json",
+    "workspace/house/data/diary/README.md"
+  ]
+}

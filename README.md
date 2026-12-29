@@ -71,15 +71,21 @@ You knock, and wait, and listen for the lock.
   files with no Meta seat, so the resident's copy lives in the
   house, gitignored, beside the example. Blanks where the person
   goes.
-- `tools/` — diary, library, leisure, reach-out, file-watch,
-  prompt-watch, connector-prompt-watch, associative memory, Discord doorway, dashboard,
-  history, letter-waking, state-weather, private-scratchpad, bootstrap diff, agent-session. Each tool is small, file-based,
-  and validates before it writes.
+- `tools/` — diary, library, learnings by kind with skills inside
+  each kind, Tune record-health, absence watch, state injection,
+  active conversation, Night Shelf, leisure, reach-out, file-watch,
+  prompt-watch, connector-prompt-watch, associative memory, Discord
+  doorway with pending-review DM inbox and gate tickets, dashboard,
+  history, letter-waking, state-weather, private-scratchpad, backup
+  retention, agent-session, bootstrap diff. Each tool is small, file-based, and
+  validates before it writes.
 - `docs/` — seams, silences, changelog, Discord doorway, dashboard,
-  history, letter-waking, voice notes, memory links, agent-session, and
+  history, letter-waking, voice notes, memory links, and
   convergence audit.
 - `connectors/` — secret-free connector doc templates.
-- `schedules/` — declarative cron/hook manifest example and economy rules.
+- `schedules/` — declarative cron/hook manifest example and economy
+  rules. Muse-specific tasks/hooks/side chats are labelled examples
+  in `schedules/examples/`, never live config.
 - `data/` — empty in the repo, gitignored in life. Everything the
   resident accumulates lands here, mirroring the tools:
   `data/diary/`, `data/library/`, `data/leisure/`, and so on.

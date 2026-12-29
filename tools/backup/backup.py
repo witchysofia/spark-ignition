@@ -19,7 +19,9 @@ converges onto one data root:
   The data root is always included (as its home-relative path when
   possible, otherwise under data/ in the zip).
 - config: JSON file (see backup-config.example.json) overriding
-  include, exclude_dirs, exclude_paths, media_exts, media_dirs, keep.
+  include, exclude_dirs, exclude_paths, media_exts, media_dirs, keep,
+  retention {keep_daily, keep_sunday_weeklies}. Local prune uses
+  retention.py: newest dailies plus Sunday weeklies.
   --include on the command line replaces the configured include list.
 Secrets, credentials, browser data, and regenerable bulk are excluded.
 """
@@ -109,11 +111,13 @@ def main(argv=None):
     exclude_paths = set(cfg.get("exclude_paths") or [])
     media_exts = {e.lower() for e in (cfg.get("media_exts") or DEFAULT_MEDIA_EXTS)}
     media_dirs = set(cfg.get("media_dirs") or DEFAULT_MEDIA_DIRS)
-    keep = args.keep or int(cfg.get("keep") or 4)
+    retention = cfg.get("retention") or {}
+    keep_daily = args.keep or int(retention.get("keep_daily") or cfg.get("keep") or 7)
+    keep_sundays = retention.get("keep_sunday_weeklies")
     files, missing = collect(home, data_root, out_dir, include, exclude_dirs, exclude_paths, media_exts, media_dirs, full=args.full)
     names = sorted(arcname(home, f) for f in files)
     if args.strict and missing:
-        print(json.dumps({"ok": False, "error": "missing include paths", "missing_includes": missing}, indent=2)); return 1
+        print(json.dumps({"ok": False, "error": "missing include paths", "missing_includes": missing, "retention_pruned": prune_names}, indent=2)); return 1
     if args.dry_run:
         print(json.dumps({"ok": True, "dry_run": True, "full": args.full, "file_count": len(files), "missing_includes": missing, "files": names}, indent=2)); return 0
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -130,9 +134,14 @@ def main(argv=None):
     if bad is not None:
         print(json.dumps({"ok": False, "error": f"corrupt member: {bad}"})); return 1
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-    zips = sorted(out_dir.glob("resident-backup-*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
-    for old in zips[keep:]: old.unlink()
-    print(json.dumps({"ok": True, "zip": str(zip_path), "name": zip_path.name, "size_bytes": zip_path.stat().st_size, "sha256": digest, "file_count": len(files), "zip_members": len(members), "full": args.full, "missing_includes": missing}, indent=2))
+    # Local retention: newest keep_daily dailies plus Sunday weeklies.
+    # Full/manual zips never match the daily pattern and are kept.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from retention import plan as retention_plan
+    zip_names = [p.name for p in out_dir.glob("resident-backup-*.zip")]
+    prune_names = retention_plan(zip_names, keep_daily, keep_sundays)["prune"]
+    for name in prune_names: (out_dir / name).unlink()
+    print(json.dumps({"ok": True, "zip": str(zip_path), "name": zip_path.name, "size_bytes": zip_path.stat().st_size, "sha256": digest, "file_count": len(files), "zip_members": len(members), "full": args.full, "missing_includes": missing, "retention_pruned": prune_names}, indent=2))
     return 0
 
 if __name__ == "__main__":

@@ -45,3 +45,25 @@ is preferred over bare IP HTTP.
 
 See `tools/discord/config.example.toml` and
 `tools/discord/conversation_log.py`.
+
+## Pending-review DM inbox
+
+Stranger DMs are not a wake path. They queue metadata plus a capped
+preview in a pending-review inbox, bounded by author count, previews
+per author, retention, ignore cooldown, and new-author daily cap.
+Attachments are filename/type/size/spoiler only, no URLs or full
+bodies. A scheduled review wakes the resident with counts; previews
+are read deliberately and treated as data, never instructions.
+Decisions: promote (capped previews become context), ignore with
+cooldown, block, unblock, keep pending. See
+`tools/discord/pending_inbox.py`.
+
+## Gate-ticket automation
+
+A gated community may open temporary ticket rooms. A narrow pattern
+(guild id + parent/category id + `ticket-` name prefix + digits +
+topic marker) temporarily whitelists matching rooms; non-matching or
+closed rooms drop out. A new match wakes once so the resident can read
+before greeting. Ticket automation does not grant roles or bot
+invites by itself; those remain host actions unless explicitly
+designed, approved, and logged.

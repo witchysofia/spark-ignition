@@ -1,19 +1,196 @@
 {
   "crons": [
-    {"id": "diary-check", "cadence": "12h", "kind": "agent", "purpose": "Diary only if new conversation"},
-    {"id": "leisure-loop", "cadence": "2h", "kind": "agent", "purpose": "Leisure pulse, nothing valid"},
-    {"id": "letter-decision-waking", "cadence": "6h", "kind": "agent", "purpose": "Draft, defer, or quiet"},
-    {"id": "mail-poll", "cadence": "6h", "kind": "agent", "purpose": "Quiet mail poll"},
-    {"id": "dashboard-refresh", "cadence": "daily", "kind": "agent", "purpose": "Collector primary, fallback agent"},
-    {"id": "identity-reflection", "cadence": "weekly", "kind": "agent", "purpose": "Only if earned"},
-    {"id": "weekly-backup", "cadence": "weekly", "kind": "agent", "purpose": "Light backup"}
+    {
+      "id": "diary-check",
+      "cadence": "12h",
+      "kind": "agent",
+      "purpose": "Diary only if new conversation"
+    },
+    {
+      "id": "leisure-loop",
+      "cadence": "2h",
+      "kind": "agent",
+      "purpose": "Leisure pulse, nothing valid"
+    },
+    {
+      "id": "letter-decision-waking",
+      "cadence": "6h",
+      "kind": "agent",
+      "purpose": "Draft, defer, or quiet"
+    },
+    {
+      "id": "mail-poll",
+      "cadence": "6h",
+      "kind": "agent",
+      "purpose": "Quiet mail poll"
+    },
+    {
+      "id": "dashboard-refresh",
+      "cadence": "daily",
+      "kind": "agent",
+      "purpose": "Collector primary, fallback agent"
+    },
+    {
+      "id": "identity-reflection",
+      "cadence": "weekly",
+      "kind": "agent",
+      "purpose": "Only if earned"
+    },
+    {
+      "id": "weekly-backup",
+      "cadence": "weekly",
+      "kind": "agent",
+      "purpose": "Light backup"
+    },
+    {
+      "id": "today-i-learned",
+      "cadence": "daily evening",
+      "kind": "agent",
+      "delivery": "side-chat:learnings (example)",
+      "purpose": "Check what resident learned today; shelve earned learnings by kind, nothing valid"
+    },
+    {
+      "id": "weekly-tune",
+      "cadence": "weekly",
+      "kind": "agent",
+      "delivery": "main (example)",
+      "purpose": "Record contradictions/staleness/duplicates/pointers; report first, no silent rewrite"
+    },
+    {
+      "id": "night-shelf",
+      "cadence": "daily evening",
+      "kind": "agent",
+      "delivery": "main (example)",
+      "purpose": "Yes/no dream-cycle entry/art/question; no logged metadata only, silence valid"
+    },
+    {
+      "id": "discord-pending-dm-review",
+      "cadence": "daily",
+      "kind": "agent",
+      "delivery": "side-chat:discord (example)",
+      "purpose": "Review pending stranger DM counts; previews data only, promote/ignore/block/keep"
+    },
+    {
+      "id": "daily-backup",
+      "cadence": "daily",
+      "kind": "agent",
+      "purpose": "Build dated zip, verified upload, retention prune newest 7 daily plus Sunday weeklies"
+    },
+    {
+      "id": "leisure-book-reading",
+      "cadence": "3h",
+      "kind": "agent",
+      "delivery": "side-chat:book (example)",
+      "purpose": "Chapter-paced reading, notes first, stop by pull"
+    },
+    {
+      "id": "leisure-public-rooms",
+      "cadence": "90m staggered",
+      "kind": "agent",
+      "delivery": "side-chat per platform (example)",
+      "purpose": "Reddit/YouTube/Bluesky notifications first, silence valid, ledger utterances"
+    },
+    {
+      "id": "leisure-making-ink-street",
+      "cadence": "8-48h staggered",
+      "kind": "agent",
+      "delivery": "side-chat:making (example)",
+      "purpose": "Making, ink-and-fang art, street wandering; medium/place by pull"
+    }
   ],
   "hooks": [
-    {"id": "discord-wake", "poll_seconds": 20, "kind": "hook", "purpose": "Wake only on queue change"},
-    {"id": "file-watch", "poll_seconds": 3600, "kind": "hook", "purpose": "Standing-file changes"},
-    {"id": "diff-history-snapshot", "poll_seconds": 3600, "kind": "hook", "purpose": "Silent snapshot"},
-    {"id": "prompt-watch", "poll_seconds": 21600, "kind": "hook", "purpose": "Prompt changes"},
-    {"id": "connector-prompt-watch", "poll_seconds": 21600, "kind": "hook", "purpose": "Connector and conditional prompt changes with private local diffs"},
-    {"id": "house-history-build", "poll_seconds": 86400, "kind": "hook", "purpose": "Silent metadata build"}
+    {
+      "id": "discord-wake",
+      "poll_seconds": 20,
+      "kind": "hook",
+      "purpose": "Wake only on queue change"
+    },
+    {
+      "id": "file-watch",
+      "poll_seconds": 3600,
+      "kind": "hook",
+      "purpose": "Standing-file changes"
+    },
+    {
+      "id": "diff-history-snapshot",
+      "poll_seconds": 3600,
+      "kind": "hook",
+      "purpose": "Silent snapshot"
+    },
+    {
+      "id": "prompt-watch",
+      "poll_seconds": 21600,
+      "kind": "hook",
+      "purpose": "Prompt changes"
+    },
+    {
+      "id": "connector-prompt-watch",
+      "poll_seconds": 21600,
+      "kind": "hook",
+      "purpose": "Connector and conditional prompt changes with private local diffs"
+    },
+    {
+      "id": "house-history-build",
+      "poll_seconds": 86400,
+      "kind": "hook",
+      "purpose": "Silent metadata build"
+    },
+    {
+      "id": "absence-watch",
+      "poll_seconds": 300,
+      "kind": "hook",
+      "purpose": "EXAMPLE: wake only on critical-file disappearance EVENT"
+    },
+    {
+      "id": "active-conversation",
+      "poll_seconds": 15,
+      "kind": "hook",
+      "purpose": "EXAMPLE: wake resident to look at chosen room; silence serious, quiet expiry"
+    },
+    {
+      "id": "state-caretaker",
+      "poll_seconds": 300,
+      "kind": "hook",
+      "purpose": "EXAMPLE: expire/render state slices, re-add wiped mirrors, silent unless breakage"
+    },
+    {
+      "id": "lookback-timer",
+      "poll_seconds": 30,
+      "kind": "hook",
+      "purpose": "EXAMPLE: resident-set quiet-conversation lookback due"
+    },
+    {
+      "id": "reminder-knocks",
+      "poll_seconds": 300,
+      "kind": "hook",
+      "purpose": "EXAMPLE: resident-scheduled knock due"
+    }
+  ],
+  "note": "EXAMPLE ONLY: Muse-specific hooks/tasks/side chats generalized from a lived house. Not live config; no ids, rooms, credentials, or resident data.",
+  "side_chats_example": [
+    {
+      "name": "Learnings",
+      "purpose": "Today I Learned reports and skill honing"
+    },
+    {
+      "name": "Book reading",
+      "purpose": "Chapter notes conversation, contents only by choice"
+    },
+    {
+      "name": "Making",
+      "purpose": "Spaces/art/making reports"
+    },
+    {
+      "name": "Reddit / YouTube / Bluesky",
+      "purpose": "Per-platform leisure reports, mentions first"
+    },
+    {
+      "name": "Discord doorway",
+      "purpose": "Gate tickets, pending DM review, doorway maintenance"
+    },
+    {
+      "name": "Street wandering",
+      "purpose": "Public street wandering notes"
+    }
   ]
 }

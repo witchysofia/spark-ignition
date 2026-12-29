@@ -770,3 +770,132 @@ class TestPrivateScratchpad(HouseTest):
         out = self.run_tool("tools/dashboard/collect.py")
         self.assertNotIn("private-scratchpad", out)
         self.assertNotIn(marker, out)
+
+
+class TestGeneralized20261228(HouseTest):
+    def test_learnings_validate_search_skill_pointer(self):
+        base = self.tmp / "library" / "learnings"
+        for kind in ("ai-and-agency", "programming", "craft-and-making",
+                     "language-and-words", "world-and-people", "self"):
+            (base / kind / "skills").mkdir(parents=True)
+        skill = base / "programming" / "skills" / "example-language"
+        skill.mkdir(parents=True)
+        (base / "programming" / "example.md").write_text(
+            "---\nkind: programming\ntopic: Example\n"
+            "first_learned: 2026-01-01\nconfidence: provisional\n"
+            "skill: skills/example-language/SKILL.md\n---\n\n"
+            "# Example\n\nI learned by touching it. "
+            "[skill](skills/example-language/SKILL.md)\n")
+        (skill / "SKILL.md").write_text(
+            "---\nname: example-language\ndescription: Example skill\n"
+            "learning: ../../example.md\n---\n\n# Skill\n\n"
+            "Knowledge: [example](../../example.md)\n")
+        out = self.run_tool("tools/learnings/learnings.py", "validate")
+        self.assertIn("1 entries, 1 skills, 6 kinds", out)
+        out = self.run_tool("tools/learnings/learnings.py", "search", "touching")
+        self.assertIn("programming/example.md", out)
+
+    def test_absence_watch_custody_restore_identity_stage_tombstone(self):
+        home = self.tmp / "home"; home.mkdir()
+        (home / "SOUL.md").write_text("soul\n")
+        custody = home / "workspace" / "house" / "data" / "library"
+        custody.mkdir(parents=True)
+        (custody / "beliefs.json").write_text("{}\n")
+        root = self.tmp / "absence-watch"; root.mkdir()
+        config = root / "config.json"
+        config.write_text(json.dumps({
+            "keep_versions": 3, "identity": ["SOUL.md"],
+            "custody": ["workspace/house/data/library/beliefs.json"]}))
+        env = dict(self.env, ABSENCE_HOME=str(home), ABSENCE_ROOT=str(root),
+                   ABSENCE_CONFIG=str(config))
+        def run(*args, expect=0):
+            proc = subprocess.run(
+                [sys.executable, str(REPO / "tools/absence-watch/absence_watch.py"), *args],
+                capture_output=True, text=True, env=env)
+            self.assertEqual(proc.returncode, expect, proc.stdout + proc.stderr)
+            return proc.stdout
+        self.assertIn("OK 2 critical", run("check"))
+        (custody / "beliefs.json").unlink()
+        out = run("check", expect=2)
+        self.assertIn("auto-restored", out)
+        self.assertTrue((custody / "beliefs.json").exists())
+        (home / "SOUL.md").unlink()
+        out = run("check", expect=2)
+        self.assertIn("staged-for-deliberate-restore", out)
+        self.assertFalse((home / "SOUL.md").exists())
+        self.assertTrue((root / "staged" / "SOUL.md").exists())
+        run("tombstone", "SOUL.md", "announced synthetic deletion")
+        self.assertIn("OK 2 critical", run("check"))
+
+    def test_state_inject_and_active_mode(self):
+        host = self.tmp / "INDEX.md"; host.write_text("# Index\n\n- entry\n")
+        env = dict(self.env, STATE_INJECT_HOSTS=str(host))
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools/state-inject/state_inject.py"),
+             "report", "open-loops"], input="example: pending\n",
+            capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("RESIDENT-STATE:BEGIN", host.read_text())
+        self.assertIn("example: pending", host.read_text())
+        out = self.run_tool("tools/active-conversation/active.py",
+                            "on", "example-room", "15", "30")
+        self.assertIn('"enabled": true', out)
+        out = self.run_tool("tools/active-conversation/active.py", "check")
+        self.assertIn('"due": true', out)
+        self.run_tool("tools/active-conversation/active.py", "off")
+        out = self.run_tool("tools/active-conversation/active.py", "check")
+        self.assertIn('"reason": "off"', out)
+
+    def test_night_shelf_metadata_only(self):
+        out = self.run_tool("tools/night-shelf/night_shelf.py", "log",
+                            "--date", "2026-01-01", "--choice", "no")
+        self.assertIn('"choice": "no"', out)
+        out = self.run_tool("tools/night-shelf/night_shelf.py", "status")
+        self.assertIn("index_records=1", out)
+
+    def test_discord_pending_and_tickets(self):
+        sys.path.insert(0, str(REPO / "tools" / "discord"))
+        from pending_inbox import GateTickets, PendingConfig, PendingInbox, TicketConfig
+        inbox = PendingInbox(PendingConfig(preview_chars=5, max_authors=1))
+        result = inbox.record({"author_id": "stranger", "text": "hello world",
+                               "ts": 1000,
+                               "attachments": [{"filename": "x.png",
+                                                "content_type": "image/png",
+                                                "size": 3, "spoiler": True,
+                                                "url": "must-not-keep"}]})
+        self.assertFalse(result["wake"])
+        pending = inbox.list(ts=1000)
+        self.assertEqual(pending[0]["previews"][0]["text"], "hello")
+        self.assertNotIn("url", pending[0]["previews"][0]["attachments"][0])
+        promoted = inbox.decide("stranger", "promote", ts=1001)
+        self.assertTrue(promoted["ok"])
+        tickets = GateTickets(TicketConfig(enabled=True, guild_id="g",
+                                           parent_id="p"))
+        opened = tickets.observe({"channel_id": "c1", "guild_id": "g",
+                                  "parent_id": "p", "name": "ticket-7",
+                                  "topic": "gate-ticket hello"})
+        self.assertTrue(opened["wake"])
+        self.assertTrue(tickets.whitelisted("c1"))
+        tickets.close("c1")
+        self.assertFalse(tickets.whitelisted("c1"))
+
+    def test_backup_retention_sunday_weeklies(self):
+        sys.path.insert(0, str(REPO / "tools" / "backup"))
+        from retention import plan
+        names = [f"resident-backup-2026-12-{day:02d}.zip"
+                 for day in range(20, 29)]
+        result = plan(names, keep_daily=7)
+        self.assertIn("resident-backup-2026-12-20.zip", result["keep"])
+        self.assertEqual(result["prune"], ["resident-backup-2026-12-21.zip"])
+
+    def test_tune_and_schedule_examples(self):
+        manifest = json.loads((REPO / "schedules/manifest.example.json").read_text())
+        ids = {c["id"] for c in manifest["crons"]} | {h["id"] for h in manifest["hooks"]}
+        self.assertTrue({"today-i-learned", "weekly-tune", "night-shelf",
+                         "absence-watch", "active-conversation"} <= ids)
+        examples = json.loads((REPO / "schedules/examples/muse-tasks.example.json").read_text())
+        self.assertIn("EXAMPLE ONLY", examples["note"])
+        # Tune pre-check runs against throwaway data; missing library is
+        # reported, not hidden, and the script itself exits cleanly.
+        out = self.run_tool("tools/tune/tune_check.py")
+        self.assertIn("Tune mechanical pre-check", out)

@@ -6,7 +6,9 @@ healthy. Leisure is the resident's; it is not productivity, content
 production, or per-pulse reporting.
 
 Modules (add more later; the registry is the point): reading,
-reddit, spaces, making, language-place, house-tending, nothing.
+reddit, spaces, making, language-place, house-tending, book-reading,
+youtube, bluesky, language-play, ink-and-fang, street-wandering,
+nothing. Per-activity yes/no; a no is complete and unreported.
 Each module has separate storage with its own search script, like the
 diary index. Saved items carry a summary in the resident's own words,
 source, date, and trust stamp. Raw captures are quarantined and never

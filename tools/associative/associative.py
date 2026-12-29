@@ -109,6 +109,13 @@ def collect():
             cls = "mistake" if f.stem == "mistakes" else "ltm"
             items.append((f"library:{c.get('id', f.stem)}", cls,
                           f"library/{f.name}", "personal", text))
+    learnings = lib / "learnings"
+    for item in sorted(learnings.glob("*/*.md")) + sorted(
+            learnings.glob("*/skills/*/SKILL.md")):
+        if item.name == "README.md":
+            continue
+        rel = item.relative_to(lib).as_posix()
+        items += chunks_from_file(item, "ltm", f"library/{rel}")
     house = DATA / "house"
     for name, cls in [("TRYOUTS.md", "ltm"), ("tryouts-evidence.md", "ltm"),
                       ("EMOTIONS.md", "ltm"), ("CONTEXT.md", "ltm")]:
@@ -128,9 +135,9 @@ def collect():
     items += collect_transcripts()
     return items
 
-PRIVATE_ROOMS={"bedroom","studio","wellness"}
+PRIVATE_ROOMS={"bedroom","studio","wellness","private","group-chat"}
 def collect_transcripts():
-    out=[]; tdir=HOME/"workspace/resident-home/data/transcripts/chats"
+    out=[]; tdir=DATA/"transcripts/chats"
     if not tdir.exists(): return out
     for f in sorted(tdir.glob("*.jsonl")):
         room=f.stem; private=1 if room in PRIVATE_ROOMS else 0
@@ -169,8 +176,17 @@ def cmd_index():
             updated += 1
         else:
             added += 1
+    current_ids = {i[0] for i in items}
+    existing_ids = {r[0] for r in con.execute("SELECT id FROM memories")}
+    stale = existing_ids - current_ids
+    pruned = 0
+    if stale and len(items) >= 100 and len(stale) <= max(50, len(existing_ids) // 2):
+        con.executemany("DELETE FROM memories WHERE id=?", [(s,) for s in stale])
+        con.commit(); pruned = len(stale)
+    elif stale:
+        print(f"prune skipped: {len(stale)} stale rows look like a broken collect")
     print(f"indexed: {added} new, {updated} updated, {skipped} unchanged, "
-          f"{len(items)} total corpus chunks")
+          f"{pruned} pruned, {len(items)} total corpus chunks")
 
 
 def cosine(a, b):
