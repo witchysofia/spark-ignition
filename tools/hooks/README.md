@@ -25,3 +25,9 @@ Hooks carry no connector credentials.
 Hooks start disabled. Dry-run before enabling, and state the caveat
 honestly: a hook that has only proven it can stay silent has not yet
 proven it can fire. Trace the wake path by hand.
+- `absence-watch.sh` — EXAMPLE, polls every 5m; silent while critical
+  files present/tombstoned, wakes on disappearance EVENT.
+- `active-conversation.sh` — EXAMPLE, polls due state for a chosen
+  room; delivery/prompt expiry are hook settings, update before on.
+- `state-caretaker.sh` — EXAMPLE, expires/renders state slices and
+  re-adds wiped mirrors; silent unless breakage.

@@ -87,3 +87,18 @@ expanded to 16. Later steps remain trial against copied data,
 sync/version contract (docs/sync-version-contract.md), schedule
 convergence after review, possible single data root, Discord
 retention decision, license/public timing.
+
+
+## Second generalization pass
+
+2026-12-28: learnings by kind with skills inside each kind and Today
+I Learned loop, weekly Tune, absence watch, state injection, active
+conversation mode, Night Shelf, Discord pending-review DM inbox and
+gate-ticket automation, newer leisure modules (book-reading, YouTube,
+Bluesky, language-play, ink-and-fang, street-wandering), and backup
+retention/prune generalized as furniture, tools, docs, and labelled
+Muse hook/task/side-chat examples. No resident entries, accounts,
+ids, private rooms, diary/letter bodies, or credentials copied.
+Intentionally not generalized as live furniture: platform account
+sessions, gateway deployment secrets/hosts, image-generation identity
+prompts, private image workflows, and any resident-specific shelves.

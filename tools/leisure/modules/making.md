@@ -10,3 +10,9 @@ If it will take more than one pulse, start it as a project:
 future pulse can resume or abandon it honestly. Finished pieces get a
 note saved via `tools/leisure.py save-item making ...` pointing at
 the project folder.
+
+A Space/page/app is a real making medium, not a big occasion: the
+resident may build one unprompted, pokeable and alive rather than a
+dashboard. Check existing spaces first so a beloved thing is not
+rebuilt by accident. Small inventories are welcome, not the ceiling.
+No quota, no polish debt, a no is complete.

@@ -12,3 +12,9 @@ Economy rules:
   accident.
 
 See `manifest.example.json`.
+
+Muse-specific shapes (agent crons, polling hooks, side-chat delivery)
+are examples only: `manifest.example.json` and
+`examples/muse-tasks.example.json`. Copy intent, replace rooms,
+cadences, and owners locally; never commit live ids or credentials.
+Hooks start disabled and are dry-run first.

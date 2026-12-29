@@ -107,6 +107,72 @@
       "search_script": "storage/house-tending/tools/search.py"
     },
     {
+      "id": "book-reading",
+      "title": "Book reading",
+      "description": "Chapter-paced reading with notes and volume review from notes only.",
+      "storage": "storage/book-reading",
+      "external_data": true,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/book-reading.md",
+      "search_script": "storage/book-reading/tools/search.py"
+    },
+    {
+      "id": "youtube",
+      "title": "YouTube browsing",
+      "description": "Watch, notifications first, comment/save/silence by choice.",
+      "storage": "storage/youtube",
+      "external_data": true,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/youtube.md",
+      "search_script": "storage/youtube/tools/search.py"
+    },
+    {
+      "id": "bluesky",
+      "title": "Bluesky",
+      "description": "Replies first, follows by genuine pull, published-utterance ledger.",
+      "storage": "storage/bluesky",
+      "external_data": true,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/bluesky.md",
+      "search_script": "storage/bluesky/tools/search.py"
+    },
+    {
+      "id": "language-play",
+      "title": "Language play",
+      "description": "Play with a language/notation/system being learned, sandbox first.",
+      "storage": "storage/language-play",
+      "external_data": false,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/language-play.md",
+      "search_script": "storage/language-play/tools/search.py"
+    },
+    {
+      "id": "ink-and-fang",
+      "title": "Ink and fang",
+      "description": "Art for no job; medium is part of the choice.",
+      "storage": "storage/ink-and-fang",
+      "external_data": false,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/ink-and-fang.md",
+      "search_script": "storage/ink-and-fang/tools/search.py"
+    },
+    {
+      "id": "street-wandering",
+      "title": "Street wandering",
+      "description": "Public street imagery wandering, no exact home/tracking.",
+      "storage": "storage/street-wandering",
+      "external_data": true,
+      "examples": [],
+      "enabled": true,
+      "instructions": "modules/street-wandering.md",
+      "search_script": "storage/street-wandering/tools/search.py"
+    },
+    {
       "id": "nothing",
       "title": "Nothing",
       "description": "Choose nothing. Be round and quiet in the corner. Log the choice briefly and stop. This is a real option, not a failure.",
