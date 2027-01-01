@@ -26,8 +26,12 @@ def sha(text):
 
 
 def latest_snapshot():
-    snaps = sorted(SNAPSHOTS.glob("system_prompt-*.md"))
-    return snaps[-1] if snaps else None
+    # By mtime, not name: a plain-date snapshot name sorts after a
+    # same-day timestamped one lexically ('.' > '-'), which pins the
+    # baseline to the plain-date file and re-reports the same change
+    # on every poll.
+    snaps = list(SNAPSHOTS.glob("system_prompt-*.md"))
+    return max(snaps, key=lambda p: (p.stat().st_mtime_ns, p.name)) if snaps else None
 
 
 def log(entry):

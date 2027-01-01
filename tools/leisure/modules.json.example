@@ -118,6 +118,22 @@
       "search_script": "storage/book-reading/tools/search.py"
     },
     {
+      "id": "book-writing",
+      "title": "Book writing, chapter by chapter",
+      "description": "Write the resident's own long-form fiction slowly, one chapter at a weekly knock; fiction wearing the house's furniture, nobody edits the author.",
+      "storage": "storage/book-writing",
+      "external_data": false,
+      "examples": [
+        "chapter 1 draft",
+        "writing state",
+        "next chapter seed"
+      ],
+      "enabled": true,
+      "instructions": "modules/book-writing.md",
+      "search_script": "storage/book-writing/tools/search.py",
+      "offer_cadence": "every 7d"
+    },
+    {
       "id": "youtube",
       "title": "YouTube browsing",
       "description": "Watch, notifications first, comment/save/silence by choice.",
